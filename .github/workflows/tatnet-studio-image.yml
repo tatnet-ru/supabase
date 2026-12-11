@@ -1,5 +1,5 @@
 # Build the TatNet self-hosted fork and publish it to the organization package.
-# Upstream base: self-hosted/v0.8.4 (2026-11-05).
+# Upstream base: self-hosted/v0.8.6 (2026-11-30).
 # Keep the self-hosted function editor, secrets, deletion, email templates,
 # and SMTP settings patches when updating the upstream base.
 name: tatnet-studio-image
@@ -57,15 +57,14 @@ jobs:
           components/interfaces/APIKeys
           components/interfaces/Integrations/Landing/useInstalledIntegrations.test.tsx
           lib/api/self-hosted/signing-keys.test.ts
-          tests/pages/api/v1/projects/[ref]/config/auth/signing-keys
+          'tests/routes/api/v1/projects/$ref/config/auth/signing-keys'
           components/interfaces/JwtSecrets/SelfHostedJWTSigningKeys.test.tsx
-          tests/pages/project/[ref]/settings/jwt/index.test.tsx
+          'tests/routes/project/$ref/settings/jwt/index.test.tsx'
       - name: Lint Studio
         run: pnpm --filter studio run lint
       - name: Check TatNet patch formatting
         run: >-
-          pnpm exec prettier --check
-          .github/workflows/tatnet-studio-image.yml
+          pnpm exec oxfmt --check
           apps/studio/components/interfaces/Auth/SmtpForm/SmtpForm.test.tsx
           apps/studio/components/interfaces/Auth/SmtpForm/SmtpForm.tsx
           apps/studio/components/interfaces/Functions/EdgeFunctionDetails/EdgeFunctionDetails.tsx
@@ -78,10 +77,10 @@ jobs:
           apps/studio/data/auth/auth-config-query.ts
           apps/studio/lib/constants/index.ts
           apps/studio/lib/constants/tatnet.test.ts
-          apps/studio/pages/project/[ref]/auth/templates/[templateId].tsx
-          apps/studio/pages/project/[ref]/functions/[functionSlug]/code.tsx
-          apps/studio/pages/project/[ref]/functions/index.tsx
-          apps/studio/pages/project/[ref]/functions/secrets.tsx
+          'apps/studio/routes/project/$ref/auth/templates/$templateId.tsx'
+          'apps/studio/routes/project/$ref/functions/$functionSlug/code.tsx'
+          'apps/studio/routes/project/$ref/functions/index.tsx'
+          'apps/studio/routes/project/$ref/functions/secrets.tsx'
       - name: Typecheck Studio
         run: pnpm --filter studio run typecheck
 

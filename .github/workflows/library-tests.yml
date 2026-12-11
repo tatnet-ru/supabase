@@ -63,6 +63,7 @@ jobs:
       - run: pnpm --filter kb test
       - run: node .github/scripts/check-flat-routes-security.mjs
       - run: pnpm --filter lite-studio build
+      - run: pnpm --filter common test
       - run: pnpm --filter library test
       - name: Check migrated form schemas
         run: >-

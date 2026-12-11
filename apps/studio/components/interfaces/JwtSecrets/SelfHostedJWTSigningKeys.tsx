@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'common'
 import { Button, Card, CardContent, Input, Textarea } from 'ui'
 import { GenericSkeletonLoader } from 'ui-patterns/ShimmeringLoader'
@@ -5,13 +6,16 @@ import { GenericSkeletonLoader } from 'ui-patterns/ShimmeringLoader'
 import { AlertError } from '@/components/ui/AlertError'
 import CopyButton from '@/components/ui/CopyButton'
 import { FormHeader } from '@/components/ui/Forms/FormHeader'
-import { useJWTSigningKeysQuery } from '@/data/jwt-signing-keys/jwt-signing-keys-query'
+import { jwtSigningKeysQueryOptions } from '@/data/jwt-signing-keys/jwt-signing-keys-query'
+import { useGrant } from '@/lib/grants'
 
 export const SelfHostedJWTSigningKeys = () => {
   const { ref: projectRef } = useParams()
-  const { data, isPending, error, refetch } = useJWTSigningKeysQuery(
-    { projectRef },
-    { enabled: true }
+  const signingKeysGrant = useGrant('GET /v1/projects/{ref}/config/auth/signing-keys', {
+    projectRef,
+  })
+  const { data, isPending, error, refetch } = useQuery(
+    jwtSigningKeysQueryOptions({ projectRef, grant: signingKeysGrant.grant })
   )
 
   if (isPending) return <GenericSkeletonLoader />

@@ -2,6 +2,8 @@ import { useParams } from 'common'
 import Link from 'next/link'
 import { Button } from 'ui'
 import { Admonition } from 'ui-patterns/Admonition'
+import { PageContainer } from 'ui-patterns/PageContainer'
+import { PageSection } from 'ui-patterns/PageSection'
 
 import { RequiredExtensionsSection } from '../Integration/RequiredExtensionsSection'
 import { useAvailableIntegrations } from '../Landing/useAvailableIntegrations'
@@ -9,7 +11,6 @@ import { AddWrapperButton } from './AddWrapperButton'
 import { WRAPPERS } from './Wrappers.constants'
 import { WrapperTable } from './WrapperTable'
 import { getServiceVersionsPath } from '@/components/interfaces/Settings/General/ServiceVersions/ServiceVersions.utils'
-import { ScaffoldContainer, ScaffoldSection } from '@/components/layouts/Scaffold'
 import { useDatabaseExtensionsQuery } from '@/data/database-extensions/database-extensions-query'
 import { useSelectedProjectQuery } from '@/hooks/misc/useSelectedProject'
 
@@ -52,8 +53,9 @@ const AddNewWrapperCTA = () => {
             The {wrapperMeta.label} wrapper requires a minimum extension version of{' '}
             {wrapperMeta.minimumExtensionVersion}. You have version{' '}
             {wrappersExtension?.installed_version} installed. Please{' '}
-            {databaseNeedsUpgrading && 'upgrade your database then '}update the extension by
-            disabling and enabling the <code>wrappers</code> extension to create this wrapper.
+            {databaseNeedsUpgrading && <span>{'upgrade your database then '}</span>}
+            <span>update the extension by disabling and enabling the</span> <code>wrappers</code>{' '}
+            <span>extension to create this wrapper.</span>
           </p>
           <p className="text-warning">
             Warning: Before reinstalling the wrapper extension, you must first remove all existing
@@ -97,11 +99,11 @@ export const WrapperContent = () => {
 
   if (!wrapperMeta) {
     return (
-      <ScaffoldContainer>
-        <ScaffoldSection isFullWidth>
+      <PageContainer>
+        <PageSection>
           <p className="text-sm text-foreground-light">Unsupported integration type</p>
-        </ScaffoldSection>
-      </ScaffoldContainer>
+        </PageSection>
+      </PageContainer>
     )
   }
 

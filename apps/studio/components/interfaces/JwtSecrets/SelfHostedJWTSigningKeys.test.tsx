@@ -1,11 +1,13 @@
+import { useQuery } from '@tanstack/react-query'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SelfHostedJWTSigningKeys } from './SelfHostedJWTSigningKeys'
-import { useJWTSigningKeysQuery } from '@/data/jwt-signing-keys/jwt-signing-keys-query'
+import { jwtSigningKeysQueryOptions } from '@/data/jwt-signing-keys/jwt-signing-keys-query'
 import { API_URL } from '@/lib/constants'
+import { useGrant } from '@/lib/grants'
 import type { SelfHostedSigningKeys } from '@/lib/jwt-signing-keys'
 import { customRender, customRenderHook } from '@/tests/lib/custom-render'
 import { mswServer } from '@/tests/lib/msw'
@@ -128,9 +130,11 @@ describe('SelfHostedJWTSigningKeys', () => {
         HttpResponse.json({ keys })
       )
     )
-    const { result } = customRenderHook(() =>
-      useJWTSigningKeysQuery({ projectRef: 'default' }, { enabled: true })
-    )
+    const { result } = customRenderHook(() => {
+      const projectRef = 'default'
+      const { grant } = useGrant('GET /v1/projects/{ref}/config/auth/signing-keys', { projectRef })
+      return useQuery(jwtSigningKeysQueryOptions({ projectRef, grant }))
+    })
     await waitFor(() => expect(result.current.data).toEqual({ mode: 'platform', keys }))
   })
 })
