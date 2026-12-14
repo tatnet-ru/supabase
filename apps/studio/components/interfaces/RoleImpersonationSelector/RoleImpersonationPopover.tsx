@@ -42,7 +42,9 @@ export const RoleImpersonationPopover = ({
         >
           <div className="flex items-center gap-1">
             <span className="text-foreground-muted">Role</span>
-            <span>{currentRole}</span>
+            <span className="max-w-40 truncate" title={currentRole}>
+              {currentRole}
+            </span>
             {state.role?.type === 'postgrest' && state.role.role === 'authenticated' && (
               <>
                 {state.role.userType === 'native' && state.role.user ? (

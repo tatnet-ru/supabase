@@ -2,7 +2,7 @@ import { acceptUntrustedSql, PGPolicy } from '@supabase/pg-meta'
 import { isEmpty, noop } from 'lodash'
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from 'ui'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from 'ui'
 
 import { PolicyEditor } from '../PolicyEditor'
 import { PolicyReview } from '../PolicyReview'
@@ -217,6 +217,9 @@ export const PolicyEditorModal = ({
               onToggleFeaturePreviewModal={onToggleFeaturePreviewModal}
             />
           </DialogTitle>
+          <DialogDescription className="sr-only">
+            Choose who can access files and which operations they can perform.
+          </DialogDescription>
         </DialogHeader>
         <div>
           <DiscardChangesConfirmationDialog {...modalProps} />
@@ -246,6 +249,7 @@ export const PolicyEditorModal = ({
             />
           ) : view === POLICY_MODAL_VIEWS.REVIEW && !!policyStatementForReview ? (
             <PolicyReview
+              isNewPolicy={isNewPolicy}
               policy={policyStatementForReview}
               onSelectBack={onViewEditor}
               onSelectSave={onReviewSave}

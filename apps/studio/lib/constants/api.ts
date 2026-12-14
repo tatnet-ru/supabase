@@ -1,3 +1,5 @@
+import { POSTGRES_USER_READ_WRITE } from '@/lib/api/self-hosted/constants'
+
 const PUBLIC_URL = new URL(process.env.SUPABASE_PUBLIC_URL || 'http://localhost:8000')
 
 // Use LOGFLARE_URL until analytics/v1/ routing is supported
@@ -13,6 +15,7 @@ export const PROJECT_DB_HOST = PUBLIC_URL.hostname
 export const DEFAULT_PROJECT = {
   id: 1,
   ref: 'default',
+  studioDatabaseRole: POSTGRES_USER_READ_WRITE,
   name: !!process.env.CURRENT_CLI_VERSION
     ? 'Supabase Studio (CLI)'
     : process.env.DEFAULT_PROJECT_NAME || 'Default Project',
