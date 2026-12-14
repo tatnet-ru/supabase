@@ -6,6 +6,7 @@ import {
   convertResultsToMarkdown,
   formatResults,
   getResultsHeaders,
+  isLimitSyntaxError,
 } from './Results.utils'
 
 describe('Results.utils', () => {
@@ -100,5 +101,18 @@ describe('Results.utils', () => {
       expect(csv).toContain('"[""a"",""b""]"')
       expect(csv).toContain('null')
     })
+  })
+})
+
+describe('isLimitSyntaxError', () => {
+  it.each([
+    ['ERROR: 42601: syntax error at or near "limit"', undefined, true],
+    ['syntax error at or near "LIMIT"', '42601', true],
+    ['ERROR: 42703: column "missing" does not exist\nLINE 1: select missing limit 100', undefined, false],
+    ['syntax error at or near "from"\nLINE 1: select from limit 100', '42601', false],
+    ['column "limit" does not exist', '42703', false],
+    ['Studio is starting, try again in a moment.', undefined, false],
+  ] as const)('handles %s', (message, code, expected) => {
+    expect(isLimitSyntaxError(message, code)).toBe(expected)
   })
 })

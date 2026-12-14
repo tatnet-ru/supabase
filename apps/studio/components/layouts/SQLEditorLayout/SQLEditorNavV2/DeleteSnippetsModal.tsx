@@ -44,9 +44,9 @@ export const DeleteSnippetsModal = ({
   }
 
   const { mutate: deleteContent, isPending: isDeleting } = useContentDeleteMutation({
-    onSuccess: (data) => {
+    onSuccess: (data, { ids }) => {
       toast.success(
-        `Successfully deleted ${snippets.length.toLocaleString()} quer${snippets.length > 1 ? 'ies' : 'y'}`
+        `Successfully deleted ${ids.length.toLocaleString()} quer${ids.length > 1 ? 'ies' : 'y'}`
       )
 
       // Update Tabs state - currently unknown how to differentiate between sql and non-sql content
@@ -68,9 +68,13 @@ export const DeleteSnippetsModal = ({
   })
 
   const onConfirmDelete = () => {
+    if (snippets.length === 0 || isDeleting) return
     if (!projectRef) return console.error('Project ref is required')
     deleteContent({ projectRef, ids: snippets.map((x) => x.id) })
   }
+
+  // The selection is cleared before the closing animation finishes.
+  if (snippets.length === 0) return null
 
   return (
     <ConfirmationModal
