@@ -33,7 +33,9 @@ export const PolicyReview = ({
           <div className="flex items-center justify-between space-y-8">
             <div className="flex flex-col">
               <p className="text-sm text-foreground-light">
-                Review the SQL before you {isNewPolicy ? 'create' : 'update'} your policy.
+                {isNewPolicy
+                  ? 'Review the SQL before you create your policy.'
+                  : 'Review the SQL before you update your policy.'}
               </p>
             </div>
           </div>
