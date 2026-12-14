@@ -309,6 +309,30 @@ describe('ProjectLayout title', () => {
     document.title = ''
   })
 
+  it.each([
+    ['0123456789abcdef0123456789abcdef.supa.tatnet.cloud', true],
+    ['other.example.com', false],
+  ] as const)('limits the startup worker to managed Studio hosts (%s)', (hostname, enabled) => {
+    const register = vi.fn().mockResolvedValue({})
+    vi.stubGlobal('location', { ...window.location, hostname })
+    vi.stubGlobal('navigator', { serviceWorker: { register } })
+    vi.stubGlobal('NavigationPreloadManager', class {})
+    const previous = history.state
+    history.replaceState({ studioAttempt: 1, studioDeadline: 1, key: 'router' }, '')
+    try {
+      renderLayout()
+      if (enabled) {
+        expect(register).toHaveBeenCalledWith('/project/default/studio-start.js')
+        expect(history.state).toEqual({ key: 'router' })
+      } else {
+        expect(register).not.toHaveBeenCalled()
+      }
+    } finally {
+      history.replaceState(previous, '')
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('updates the open mobile menu when resource navigation changes without replacing other sheets', () => {
     mockViewport.isMobile = true
     render(

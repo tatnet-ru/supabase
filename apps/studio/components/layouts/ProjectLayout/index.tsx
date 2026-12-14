@@ -56,7 +56,7 @@ import { useLocalStorageQuery } from '@/hooks/misc/useLocalStorage'
 import { useSelectedOrganizationQuery } from '@/hooks/misc/useSelectedOrganization'
 import { useSelectedProjectQuery } from '@/hooks/misc/useSelectedProject'
 import { withAuth } from '@/hooks/misc/withAuth'
-import { PROJECT_STATUS } from '@/lib/constants'
+import { IS_PLATFORM, PROJECT_STATUS } from '@/lib/constants'
 import { MANAGED_BY } from '@/lib/constants/infrastructure'
 import { buildStudioPageTitle } from '@/lib/page-title'
 import { getPathnameWithoutQuery } from '@/lib/pathname.utils'
@@ -230,6 +230,25 @@ export const ProjectLayout = forwardRef<HTMLDivElement, PropsWithChildren<Projec
     const showStripeProjectBanner =
       selectedProject?.integration_source === 'stripe_projects' &&
       !isProjectIntegrationBannerDismissed
+
+    useEffect(() => {
+      if (IS_PLATFORM || !/^[a-f0-9]{32}\.supa\.tatnet\.cloud$/.test(location.hostname)) return
+
+      // After a successful boot the next idle cycle needs a fresh retry budget.
+      // Keep the router's own history keys and the original URL intact.
+      if (history.state?.studioDeadline) {
+        const state = { ...history.state }
+        delete state.studioAttempt
+        delete state.studioDeadline
+        history.replaceState(state, '')
+      }
+
+      // Only Studio deep links. The gateway still handles first visits and
+      // browsers that block or do not support navigation preload.
+      if ('serviceWorker' in navigator && 'NavigationPreloadManager' in window) {
+        void navigator.serviceWorker.register('/project/default/studio-start.js').catch(() => {})
+      }
+    }, [])
 
     useEffect(() => {
       if (!selectedProject?.ref) return
