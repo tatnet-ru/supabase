@@ -132,7 +132,7 @@ export const UtilityPanel = ({
         </div>
 
         <div className="flex items-center gap-4">
-          {result?.rows !== undefined && !isExecuting && (
+          {result?.rows !== undefined && !result.error && !isExecuting && (
             <Tooltip>
               <TooltipTrigger>
                 <p className="text-xs">
@@ -158,7 +158,7 @@ export const UtilityPanel = ({
             </Tooltip>
           )}
 
-          {result?.rows && (
+          {result?.rows && !result.error && !isExecuting && (
             <DownloadResultsButton
               variant="text"
               results={result.rows as any[]}

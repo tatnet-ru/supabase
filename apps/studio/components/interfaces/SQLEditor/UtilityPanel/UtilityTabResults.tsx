@@ -46,6 +46,20 @@ export const UtilityTabResults = forwardRef<HTMLDivElement, UtilityTabResultsPro
         </div>
       )
     } else if (result?.error) {
+      // The gateway can respond while Studio is starting. This isn't a SQL
+      // syntax error, and replaying a write without checking it can duplicate it.
+      if (result.error.message.includes('Studio is starting, try again in a moment.')) {
+        return (
+          <div role="alert" className="space-y-1 px-6 py-4">
+            <p className="text-sm font-medium">Studio is starting</p>
+            <p className="text-sm text-foreground-light">
+              Your SQL is still in the editor. Wait for Studio to start. If your query changes
+              data or schema, check whether it took effect before running it again.
+            </p>
+          </div>
+        )
+      }
+
       const errorLines = getSqlErrorLines(result.error)
       const readReplicaError =
         state.selectedDatabaseId !== ref &&
