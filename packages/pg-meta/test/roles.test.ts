@@ -25,6 +25,26 @@ const withTestDatabase = (
     }
   })
 }
+withTestDatabase('scope shared project owners to the connection', async ({ executeQuery }) => {
+  const own = 'owner_' + randomUUID().replaceAll('-', '')
+  const other = 'owner_' + randomUUID().replaceAll('-', '')
+  const custom = 'coach_' + randomUUID().replaceAll('-', '')
+  await executeQuery('begin')
+  try {
+    await executeQuery(safeSql`create role ${ident(own)}; create role ${ident(other)};
+      create role ${ident(custom)}; set local role ${ident(own)}`)
+    const scoped = pgMeta.roles.list({ scopeProjectOwners: true })
+    const names = scoped.zod.parse(await executeQuery(scoped.sql)).map((r) => r.name)
+    expect(names).toContain(own)
+    expect(names).toContain(custom)
+    expect(names).not.toContain(other)
+    const all = pgMeta.roles.list()
+    expect(all.zod.parse(await executeQuery(all.sql)).map((r) => r.name)).toContain(other)
+  } finally {
+    await executeQuery('rollback')
+  }
+})
+
 withTestDatabase('list roles', async ({ executeQuery }) => {
   const { sql, zod } = await pgMeta.roles.list()
   const res = zod.parse(await executeQuery(sql))
