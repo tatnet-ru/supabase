@@ -6,12 +6,14 @@ import type { PolicyForReview } from './StoragePolicies.types'
 import { CodeEditor } from '@/components/ui/CodeEditor/CodeEditor'
 
 interface PolicyReviewProps {
+  isNewPolicy: boolean
   policy: PolicyForReview
   onSelectBack: () => void
   onSelectSave: () => void
 }
 
 export const PolicyReview = ({
+  isNewPolicy,
   policy = {},
   onSelectBack = noop,
   onSelectSave = noop,
@@ -31,7 +33,9 @@ export const PolicyReview = ({
           <div className="flex items-center justify-between space-y-8">
             <div className="flex flex-col">
               <p className="text-sm text-foreground-light">
-                This is the SQL statement that will be used to create your policy.
+                {isNewPolicy
+                  ? 'Review the SQL before you create your policy.'
+                  : 'Review the SQL before you update your policy.'}
               </p>
             </div>
           </div>

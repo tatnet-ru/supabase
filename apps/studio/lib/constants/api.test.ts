@@ -63,12 +63,14 @@ describe('constants/api', () => {
 
   describe('DEFAULT_PROJECT', () => {
     it('should have correct default values', async () => {
+      vi.stubEnv('POSTGRES_USER_READ_WRITE', '')
       vi.stubEnv('DEFAULT_PROJECT_NAME', '')
       const { DEFAULT_PROJECT } = await import('./api')
 
       expect(DEFAULT_PROJECT).toEqual({
         id: 1,
         ref: 'default',
+        studioDatabaseRole: 'supabase_admin',
         name: 'Default Project',
         organization_id: 1,
         cloud_provider: 'localhost',
@@ -82,6 +84,12 @@ describe('constants/api', () => {
       vi.stubEnv('DEFAULT_PROJECT_NAME', 'My Custom Project')
       const { DEFAULT_PROJECT } = await import('./api')
       expect(DEFAULT_PROJECT.name).toBe('My Custom Project')
+    })
+
+    it('uses the configured SQL connection role independently of the project name', async () => {
+      vi.stubEnv('POSTGRES_USER_READ_WRITE', 'owner_test')
+      const { DEFAULT_PROJECT } = await import('./api')
+      expect(DEFAULT_PROJECT.studioDatabaseRole).toBe('owner_test')
     })
 
     it('should have static id and ref', async () => {

@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { databaseRoleKeys } from './keys'
 import { unguarded } from '@/data/fetchers'
 import { executeSql } from '@/data/sql/execute-sql-mutation'
+import { IS_PLATFORM } from '@/lib/constants'
 import type { StudioError } from '@/lib/errors/studio-errors'
 import { UseCustomQueryOptions } from '@/types'
 
@@ -15,7 +16,7 @@ export type DatabaseRolesVariables = {
 
 export type PgRole = z.infer<typeof pgMeta.roles.zod>
 
-const pgMetaRolesList = pgMeta.roles.list()
+const pgMetaRolesList = pgMeta.roles.list({ scopeProjectOwners: !IS_PLATFORM })
 
 export async function getDatabaseRoles(
   { projectRef, connectionString }: DatabaseRolesVariables,

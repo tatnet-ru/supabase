@@ -39,6 +39,7 @@ import { DatabaseSelector } from '@/components/ui/DatabaseSelector'
 import { DropdownMenuItemTooltip } from '@/components/ui/DropdownMenuItemTooltip'
 import { type QuerySourceBinding } from '@/data/query-sources/query-source-registry'
 import { useLocalStorageQuery } from '@/hooks/misc/useLocalStorage'
+import { useSelectedProjectQuery } from '@/hooks/misc/useSelectedProject'
 import { IS_PLATFORM } from '@/lib/constants'
 import { hotkeyToKeys } from '@/state/shortcuts/formatShortcut'
 import { SHORTCUT_DEFINITIONS, SHORTCUT_IDS } from '@/state/shortcuts/registry'
@@ -73,6 +74,7 @@ export const UtilityActions = ({
   className,
 }: UtilityActionsProps) => {
   const { ref } = useParams()
+  const { data: project } = useSelectedProjectQuery({ enabled: !IS_PLATFORM })
   const snapV2 = useSqlEditorV2StateSnapshot()
   const sessionSnap = useSqlEditorSessionSnapshot()
   const isManualSaveEnabled = useIsSqlEditorManualSaveEnabled()
@@ -304,7 +306,9 @@ export const UtilityActions = ({
                 />
               )}
               <RoleImpersonationPopover
-                serviceRoleLabel="postgres"
+                serviceRoleLabel={
+                  IS_PLATFORM ? 'postgres' : (project?.studioDatabaseRole ?? 'Default')
+                }
                 header="Run SQL query as a role"
                 variant={IS_PLATFORM ? 'connected-on-left' : 'regular'}
               />

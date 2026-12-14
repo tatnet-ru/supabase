@@ -14,6 +14,7 @@ import type { UseCustomQueryOptions } from '@/types'
 type ProjectDetailVariables = { ref?: string; skipWake?: boolean }
 export type ProjectDetail = components['schemas']['ProjectDetailResponse_Output']
 export interface Project extends Omit<ProjectDetail, 'status'> {
+  studioDatabaseRole?: string
   /**
    * postgrestStatus is available on client side only.
    * We use this status to check if a project instance is HEALTHY or not
