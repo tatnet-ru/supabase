@@ -161,7 +161,7 @@ export const UtilityPanel = ({
           {result?.rows && !result.error && !isExecuting && (
             <DownloadResultsButton
               variant="text"
-              results={result.rows as any[]}
+              results={result.rows}
               fileName={`Supabase Snippet ${snippet?.name ?? 'Results'}`}
               onDownloadAsCSV={() => track('sql_editor_result_download_csv_clicked')}
               onCopyAsMarkdown={() => track('sql_editor_result_copy_markdown_clicked')}
@@ -172,7 +172,7 @@ export const UtilityPanel = ({
         </div>
       </TabsList>
 
-      <TabsContent asChild value="results" className="mt-0 grow">
+      <TabsContent value="results" className="mt-0 flex min-h-0 grow flex-col overflow-auto">
         <UtilityTabResults
           id={id}
           isExecuting={isExecuting}

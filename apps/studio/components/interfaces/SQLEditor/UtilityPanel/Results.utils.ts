@@ -51,3 +51,10 @@ export function convertResultsToCSV(results: readonly ResultRow[]): string | und
 
   return Papa.unparse(formatted, { columns: headers })
 }
+
+// Only suggest removing the appended LIMIT when PostgreSQL points at that token.
+// A query excerpt on later lines may contain LIMIT even for unrelated errors.
+export function isLimitSyntaxError(message: string, code?: string): boolean {
+  if (code && code !== '42601') return false
+  return /(?:syntax error at or near|syntax error near)\s+["']?limit\b/i.test(message)
+}
