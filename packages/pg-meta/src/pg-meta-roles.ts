@@ -25,10 +25,12 @@ export type PGRole = z.infer<typeof pgRoleZod>
 
 function list({
   includeDefaultRoles: includeDefaultRoles = false,
+  scopeProjectOwners = false,
   limit,
   offset,
 }: {
   includeDefaultRoles?: boolean
+  scopeProjectOwners?: boolean
   limit?: number
   offset?: number
 } = {}): {
@@ -55,6 +57,11 @@ where
     // DETAIL:  Role names starting with "pg_" are reserved.
     // ```
     sql = safeSql`${sql} and not pg_catalog.starts_with(name, 'pg_')`
+  }
+  if (scopeProjectOwners) {
+    // Managed projects share pg_roles. Keep the connection's own owner role
+    // and exclude other project logins before returning any role metadata.
+    sql = safeSql`${sql} and (name = current_user or not pg_catalog.starts_with(name, 'owner_'))`
   }
   if (limit) {
     sql = safeSql`${sql} limit ${literal(limit)}`
