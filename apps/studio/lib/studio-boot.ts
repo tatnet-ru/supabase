@@ -17,6 +17,15 @@ export const storageBootRetry = `
     link.crossOrigin = 'use-credentials'
     link.href = '${storagePoliciesURL}'
     document.head.appendChild(link)
+    // Only the small manifest joins the initial Basic Auth challenge.
+    // Its children load after /assets/ has authenticated successfully.
+    const entry = document.querySelector('link[rel="modulepreload"][href^="/assets/index-"]')?.getAttribute('href')
+    if (entry && /^\\/assets\\/index-[\\w-]{8}\\.js$/.test(entry)) {
+      const script = document.createElement('script')
+      script.async = true
+      script.src = entry.replace('/index-', '/studio-policies-')
+      document.head.appendChild(script)
+    }
   }
   const url = location.href
   setTimeout(() => {

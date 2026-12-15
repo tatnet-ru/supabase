@@ -32,6 +32,7 @@ function fixture() {
   const document = {
     getElementById: () => loader,
     hidden: false,
+    querySelector: vi.fn<() => { getAttribute: () => string } | null>(() => null),
     createElement: () => ({}),
     head: { appendChild: vi.fn() },
   }
@@ -125,4 +126,17 @@ it('preloads only the fixed Storage policy query on a managed Policies document'
   location.hostname = 'localhost'
   run()
   expect(document.head.appendChild).toHaveBeenCalledTimes(1)
+})
+
+it('only starts the matching build manifest for a visible Policies tab', () => {
+  const { run, document } = fixture()
+  document.querySelector.mockReturnValue({ getAttribute: () => '/assets/index-aabbccdd.js' })
+  run()
+  expect(document.head.appendChild).toHaveBeenLastCalledWith({
+    async: true,
+    src: '/assets/studio-policies-aabbccdd.js',
+  })
+  document.hidden = true
+  run()
+  expect(document.head.appendChild).toHaveBeenCalledTimes(2)
 })
