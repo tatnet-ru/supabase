@@ -48,6 +48,9 @@ jobs:
         working-directory: apps/studio
         run: >-
           pnpm exec vitest run --retry=0
+          components/interfaces/QueryPerformance
+          components/interfaces/Reports/Reports.queryPerformance.test.ts
+          lib/api/self-hosted/query-limit.test.ts
           data/studio-focus.test.ts
           scripts/__tests__/retain-studio-assets.test.ts
           lib/constants/tatnet.test.ts

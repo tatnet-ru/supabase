@@ -18,6 +18,19 @@ const queryNames = [
 ] as const
 
 describe('QUERY_PERFORMANCE SQL queries', () => {
+  it.each(queryNames)('scopes every statistics scan in %s to this database', (name) => {
+    const sql = queries[name].safeSql([])
+    expect(sql).not.toContain('pg_authid')
+    if (name !== 'slowQueriesCount') expect(sql).toContain('pg_catalog.pg_roles')
+    const scans = sql.match(/from pg_stat_statements/gi) ?? []
+    expect(scans.length).toBeGreaterThan(0)
+    expect(
+      sql.match(
+        /dbid = \(select oid from pg_catalog.pg_database where datname = current_database\(\)\)/g
+      )
+    ).toHaveLength(scans.length)
+  })
+
   describe('calls > 0 base filter', () => {
     it.each(queryNames)('%s includes calls > 0 without user filters', (name) => {
       const sql = queries[name].safeSql([], undefined, undefined)

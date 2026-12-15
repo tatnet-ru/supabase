@@ -3,11 +3,11 @@ import { parseAsJson, useQueryStates } from 'nuqs'
 import React, { useMemo } from 'react'
 import { cn, Skeleton, Tooltip, TooltipContent, TooltipTrigger } from 'ui'
 
-import { useQueryPerformanceQuery } from './useQueryPerformanceQuery'
 import { NumericFilter } from '@/components/interfaces/Reports/v2/ReportsNumericFilter'
+import type { DbQueryHook } from '@/hooks/analytics/useDbQuery'
 
-export const QueryPerformanceMetrics = () => {
-  const { data: queryMetrics, isLoading } = useQueryPerformanceQuery({ preset: 'queryMetrics' })
+export const QueryPerformanceMetrics = ({ query }: { query: DbQueryHook }) => {
+  const { data: queryMetrics, isLoading } = query
 
   const [, setSearchParams] = useQueryStates({
     totalTimeFilter: parseAsJson<NumericFilter | null>((value) =>
