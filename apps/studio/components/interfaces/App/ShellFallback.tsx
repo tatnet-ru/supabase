@@ -45,7 +45,11 @@ export function ShellFallback() {
           data-nosnippet=""
           className="max-w-md text-center text-sm text-foreground-light"
         >
-          {BOOT_FALLBACK_MESSAGE}
+          <span>
+            {IS_PLATFORM
+              ? BOOT_FALLBACK_MESSAGE
+              : 'Studio is still loading. This can take a little longer after an update. If loading stops, reload the page.'}
+          </span>
           {IS_PLATFORM && (
             <>
               {' '}

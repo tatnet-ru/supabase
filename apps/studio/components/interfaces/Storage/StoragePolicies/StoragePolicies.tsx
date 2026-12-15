@@ -25,6 +25,7 @@ import { StoragePoliciesBucketRow } from './StoragePoliciesBucketRow'
 import { BucketsPolicies, type SelectBucketPolicyForAction } from './StoragePoliciesBucketsSection'
 import { StoragePoliciesEditPolicyModal } from './StoragePoliciesEditPolicyModal'
 import type { Policy } from '@/components/interfaces/Database/Policies/PolicyTableRow/PolicyTableRow.utils'
+import { AlertError } from '@/components/ui/AlertError'
 import { useDatabasePoliciesQuery } from '@/data/database-policies/database-policies-query'
 import { useDatabasePolicyCreateMutation } from '@/data/database-policies/database-policy-create-mutation'
 import { useDatabasePolicyDeleteMutation } from '@/data/database-policies/database-policy-delete-mutation'
@@ -52,6 +53,7 @@ export const StoragePolicies = () => {
   const {
     data: bucketsData,
     isPending: isLoadingBuckets,
+    error: bucketsError,
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
@@ -65,13 +67,12 @@ export const StoragePolicies = () => {
     data: policies = [],
     refetch,
     isPending: isLoadingPolicies,
+    error: policiesError,
   } = useDatabasePoliciesQuery({
     projectRef: project?.ref,
     connectionString: project?.connectionString,
     schemas: ['storage'],
   })
-
-  const isLoading = isLoadingBuckets || isLoadingPolicies
 
   const { mutateAsync: createDatabasePolicy } = useDatabasePolicyCreateMutation({
     onError: () => {},
@@ -242,31 +243,37 @@ export const StoragePolicies = () => {
   return (
     <>
       <PageContainer>
-        {isLoading ? (
+        {policiesError && (
+          <AlertError error={policiesError} subject="Failed to retrieve policies" />
+        )}
+        {bucketsError && <AlertError error={bucketsError} subject="Failed to retrieve buckets" />}
+        {!policiesError && !bucketsError && (isLoadingBuckets || isLoadingPolicies) && (
           <PageSection>
             <PageSectionContent>
               <GenericSkeletonLoader />
             </PageSectionContent>
           </PageSection>
-        ) : (
+        )}
+        {!policiesError && !isLoadingPolicies && (
           <div>
-            <BucketsPolicies
-              buckets={bucketsWithPolicies}
-              search={searchString}
-              debouncedSearch={debouncedSearchString}
-              setSearch={setSearchString}
-              actions={{
-                addPolicy: onSelectPolicyAdd,
-                editPolicy: onSelectPolicyEdit,
-                deletePolicy: onSelectPolicyDelete,
-              }}
-              pagination={{
-                hasNextPage,
-                isFetchingNextPage,
-                fetchNextPage,
-              }}
-            />
-
+            {!bucketsError && !isLoadingBuckets && (
+              <BucketsPolicies
+                buckets={bucketsWithPolicies}
+                search={searchString}
+                debouncedSearch={debouncedSearchString}
+                setSearch={setSearchString}
+                actions={{
+                  addPolicy: onSelectPolicyAdd,
+                  editPolicy: onSelectPolicyEdit,
+                  deletePolicy: onSelectPolicyDelete,
+                }}
+                pagination={{
+                  hasNextPage,
+                  isFetchingNextPage,
+                  fetchNextPage,
+                }}
+              />
+            )}
             <PageSection>
               <PageSectionMeta>
                 <PageSectionSummary>
