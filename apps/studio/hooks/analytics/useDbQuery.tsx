@@ -51,7 +51,7 @@ const useDbQuery = ({
   const connectionString = (databases || []).find(
     (db) => db.identifier === state.selectedDatabaseId
   )?.connection_string_read_only // default to using the read_only string
-  const identifier = state.selectedDatabaseId
+  const identifier = state.selectedDatabaseId || project?.ref
 
   // When a read-replica is selected, require its connection string before fetching.
   // Falling back to the primary's connection string would silently query the wrong database.
@@ -101,7 +101,8 @@ const useDbQuery = ({
     // For replicas this prevents a silent fallback to the primary before replicas load.
     // In self-hosted mode (IS_PLATFORM=false) there is no real connection string, so we
     // skip the check — executeSql works fine without one on self-hosted deployments.
-    enabled: Boolean(resolvedSql) && (!IS_PLATFORM || Boolean(effectiveConnectionString)),
+    enabled:
+      Boolean(project?.ref && resolvedSql) && (!IS_PLATFORM || Boolean(effectiveConnectionString)),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   })

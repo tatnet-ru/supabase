@@ -1,19 +1,17 @@
 import { useParams } from 'common'
 import { useEffect } from 'react'
 
-import { PresetHookResult } from '../Reports/Reports.utils'
 import { QueryPerformanceInfiniteHook } from './useQueryPerformanceQuery'
 import { WithStatements } from './WithStatements/WithStatements'
+import type { DbQueryHook } from '@/hooks/analytics/useDbQuery'
 import { useDatabaseSelectorStateSnapshot } from '@/state/database-selector'
 
 interface QueryPerformanceProps {
-  queryHitRate: PresetHookResult
   queryPerformanceQuery: QueryPerformanceInfiniteHook
-  queryMetrics: PresetHookResult
+  queryMetrics: DbQueryHook
 }
 
 export const QueryPerformance = ({
-  queryHitRate,
   queryPerformanceQuery,
   queryMetrics,
 }: QueryPerformanceProps) => {
@@ -26,10 +24,6 @@ export const QueryPerformance = ({
   }, [ref])
 
   return (
-    <WithStatements
-      queryHitRate={queryHitRate}
-      queryPerformanceQuery={queryPerformanceQuery}
-      queryMetrics={queryMetrics}
-    />
+    <WithStatements queryPerformanceQuery={queryPerformanceQuery} queryMetrics={queryMetrics} />
   )
 }

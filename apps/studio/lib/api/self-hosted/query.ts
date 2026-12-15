@@ -1,6 +1,8 @@
 import * as Sentry from '@sentry/react'
 
 import { constructHeaders } from '../apiHelpers'
+import { POSTGRES_USER_READ_WRITE } from './constants'
+import { withOwnerQueryLimit } from './query-limit'
 import { databaseErrorSchema, PgMetaDatabaseError, WrappedResult } from './types'
 import { assertSelfHosted, encryptString, getConnectionString } from './util'
 import { PG_META_URL } from '@/lib/constants/index'
@@ -17,14 +19,22 @@ export type QueryOptions = {
  *
  * _Only call this from server-side self-hosted code._
  */
-export async function executeQuery<T = unknown>({
+export async function executeQuery<T = unknown>(
+  options: QueryOptions
+): Promise<WrappedResult<T[]>> {
+  assertSelfHosted()
+  if (/^owner_[a-f0-9]{32}$/.test(POSTGRES_USER_READ_WRITE)) {
+    return withOwnerQueryLimit(() => sendQuery<T>(options))
+  }
+  return sendQuery<T>(options)
+}
+
+async function sendQuery<T>({
   query,
   parameters,
   readOnly = false,
   headers,
 }: QueryOptions): Promise<WrappedResult<T[]>> {
-  assertSelfHosted()
-
   const connectionString = getConnectionString({ readOnly })
   const connectionStringEncrypted = encryptString(connectionString)
 

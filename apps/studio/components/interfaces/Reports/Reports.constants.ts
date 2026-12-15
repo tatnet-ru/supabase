@@ -13,6 +13,9 @@ import {
 import type { Granularity } from '@/data/reports/report.utils'
 import { PlanId } from '@/data/subscriptions/types'
 
+// pg_stat_statements covers the whole cluster, including the denominator for time shares.
+const currentDatabaseOid = safeSql`(select oid from pg_catalog.pg_database where datname = current_database())`
+
 export const LAYOUT_COLUMN_COUNT = 2
 
 export interface ReportsDatetimeHelper extends DatetimeHelper {
@@ -634,9 +637,9 @@ select
         : safeSql``
     }
   from pg_stat_statements as statements
-    inner join pg_authid as auth on statements.userid = auth.oid
+    inner join pg_catalog.pg_roles as auth on statements.userid = auth.oid
   -- skip queries that were never actually executed
-  WHERE statements.calls > 0 ${where ? rewriteWhereToAnd(where) : safeSql``}
+  WHERE statements.calls > 0 AND statements.dbid = ${currentDatabaseOid} ${where ? rewriteWhereToAnd(where) : safeSql``}
   ${orderBy || safeSql`order by statements.calls desc`}
   limit 20`,
       },
@@ -655,7 +658,7 @@ set search_path to public, extensions;
 -- compute total time once up front so we don't need a window function over all rows
 with grand_total as (
   select coalesce(nullif(sum(total_exec_time + total_plan_time), 0), 1) as v
-  from pg_stat_statements where calls > 0
+  from pg_stat_statements where calls > 0 AND dbid = ${currentDatabaseOid}
 )
 select
     auth.rolname,
@@ -689,9 +692,9 @@ select
         : safeSql``
     }
   from pg_stat_statements as statements
-    inner join pg_authid as auth on statements.userid = auth.oid
+    inner join pg_catalog.pg_roles as auth on statements.userid = auth.oid
   -- skip queries that were never actually executed
-  WHERE statements.calls > 0 ${where ? rewriteWhereToAnd(where) : safeSql``}
+  WHERE statements.calls > 0 AND statements.dbid = ${currentDatabaseOid} ${where ? rewriteWhereToAnd(where) : safeSql``}
   ${orderBy || safeSql`order by total_time desc`}
   limit 20`,
       },
@@ -742,9 +745,9 @@ select
         : safeSql``
     }
   from pg_stat_statements as statements
-    inner join pg_authid as auth on statements.userid = auth.oid
+    inner join pg_catalog.pg_roles as auth on statements.userid = auth.oid
   -- skip queries that were never actually executed
-  WHERE statements.calls > 0 ${where ? rewriteWhereToAnd(where) : safeSql``}
+  WHERE statements.calls > 0 AND statements.dbid = ${currentDatabaseOid} ${where ? rewriteWhereToAnd(where) : safeSql``}
   ${orderBy || safeSql`order by max_time desc`}
   limit 20`,
       },
@@ -789,7 +792,7 @@ select
         -- compute total time once up front so we don't need a window function over all rows
         with grand_total as (
           select coalesce(nullif(sum(total_exec_time + total_plan_time), 0), 1) as v
-          from pg_stat_statements where calls > 0
+          from pg_stat_statements where calls > 0 AND dbid = ${currentDatabaseOid}
         ),
         base as (
           select
@@ -817,9 +820,9 @@ select
               0
             ) as prop_total_time
           from pg_stat_statements as statements
-            inner join pg_authid as auth on statements.userid = auth.oid
+            inner join pg_catalog.pg_roles as auth on statements.userid = auth.oid
           -- skip queries that were never actually executed
-          WHERE statements.calls > 0 ${where ? rewriteWhereToAnd(where) : safeSql``}
+          WHERE statements.calls > 0 AND statements.dbid = ${currentDatabaseOid} ${where ? rewriteWhereToAnd(where) : safeSql``}
           ${orderBy || safeSql`order by total_time desc`}
           ${baseCteLimit !== null ? safeSql`limit ${literal(baseCteLimit)}` : safeSql``}
         ),
@@ -867,7 +870,7 @@ select
         -- alias needed to reference columns in WHERE
         FROM pg_stat_statements as statements
         -- skip never-executed queries; mean_exec_time > 1000ms = avg over 1 second
-        WHERE statements.calls > 0 AND statements.mean_exec_time > 1000;`,
+        WHERE statements.calls > 0 AND statements.dbid = ${currentDatabaseOid} AND statements.mean_exec_time > 1000;`,
       },
       queryMetrics: {
         queryType: 'db',
@@ -892,8 +895,9 @@ select
             ), 0
           ) || '%' as cache_hit_rate
         FROM pg_stat_statements as statements
+        inner join pg_catalog.pg_roles as auth on statements.userid = auth.oid
         -- skip queries that were never actually executed
-        WHERE statements.calls > 0 ${where ? rewriteWhereToAnd(where) : safeSql``}
+        WHERE statements.calls > 0 AND statements.dbid = ${currentDatabaseOid} ${where ? rewriteWhereToAnd(where) : safeSql``}
         ${orderBy || safeSql``}`,
       },
     },

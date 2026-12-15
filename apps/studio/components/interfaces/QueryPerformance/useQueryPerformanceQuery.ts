@@ -205,7 +205,7 @@ export const useQueryPerformanceInfiniteQuery = (
         {
           ...props,
           pageSize: safePageSize,
-          identifier: state.selectedDatabaseId,
+          identifier: state.selectedDatabaseId || project?.ref,
           connectionString: effectiveConnectionString,
         },
       ],

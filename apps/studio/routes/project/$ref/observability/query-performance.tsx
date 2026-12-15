@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { IS_PLATFORM, useParams } from 'common'
+import { IS_PLATFORM } from 'common'
 import { parseAsArrayOf, parseAsJson, parseAsString, useQueryStates } from 'nuqs'
 import { Admonition } from 'ui-patterns/Admonition'
 
@@ -8,10 +8,10 @@ import { useIndexAdvisorStatus } from '@/components/interfaces/QueryPerformance/
 import { useQueryPerformanceSort } from '@/components/interfaces/QueryPerformance/hooks/useQueryPerformanceSort'
 import { QueryPerformance } from '@/components/interfaces/QueryPerformance/QueryPerformance'
 import { type QuerySource } from '@/components/interfaces/QueryPerformance/QueryPerformance.types'
-import { useQueryPerformanceInfiniteQuery } from '@/components/interfaces/QueryPerformance/useQueryPerformanceQuery'
-import { PRESET_CONFIG } from '@/components/interfaces/Reports/Reports.constants'
-import { Presets } from '@/components/interfaces/Reports/Reports.types'
-import { queriesFactory } from '@/components/interfaces/Reports/Reports.utils'
+import {
+  useQueryPerformanceInfiniteQuery,
+  useQueryPerformanceQuery,
+} from '@/components/interfaces/QueryPerformance/useQueryPerformanceQuery'
 import {
   NumericFilter,
   numericFilterSchema,
@@ -35,7 +35,6 @@ const parseNumericFilter = (value: unknown): NumericFilter | null => {
 }
 
 function QueryPerformanceReport() {
-  const { ref } = useParams()
   const { data: project, isLoading: isLoadingProject } = useSelectedProjectQuery()
   const { isIndexAdvisorEnabled } = useIndexAdvisorStatus()
   const { sort: sortConfig } = useQueryPerformanceSort()
@@ -63,11 +62,7 @@ function QueryPerformanceReport() {
   const callsFilter = callsFilterRaw ?? undefined
   const totalTimeFilter = totalTimeFilterRaw ?? undefined
 
-  const config = PRESET_CONFIG[Presets.QUERY_PERFORMANCE]
-  const hooks = queriesFactory(config.queries, ref ?? 'default')
-  const queryHitRate = hooks.queryHitRate()
-  const queryMetrics = hooks.queryMetrics()
-
+  const queryMetrics = useQueryPerformanceQuery({ preset: 'queryMetrics' })
   const queryPerformanceQuery = useQueryPerformanceInfiniteQuery({
     searchQuery,
     orderBy: sortConfig || undefined,
@@ -101,11 +96,7 @@ function QueryPerformanceReport() {
           {IS_PLATFORM && <DatabaseSelector />}
         </div>
       </div>
-      <QueryPerformance
-        queryHitRate={queryHitRate}
-        queryPerformanceQuery={queryPerformanceQuery}
-        queryMetrics={queryMetrics}
-      />
+      <QueryPerformance queryPerformanceQuery={queryPerformanceQuery} queryMetrics={queryMetrics} />
     </div>
   )
 }

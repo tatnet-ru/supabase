@@ -15,13 +15,13 @@ import { QueryPerformanceGrid } from '../QueryPerformanceGrid'
 import { QueryPerformanceMetrics } from '../QueryPerformanceMetrics'
 import { QueryPerformanceInfiniteHook } from '../useQueryPerformanceQuery'
 import { transformStatementDataToRows } from './WithStatements.utils'
-import { PresetHookResult } from '@/components/interfaces/Reports/Reports.utils'
 import { DownloadResultsButton } from '@/components/ui/DownloadResultsButton'
 import { ShortcutTooltip } from '@/components/ui/ShortcutTooltip'
 import { unguarded } from '@/data/fetchers'
 import { useReadReplicasQuery } from '@/data/read-replicas/replicas-query'
 import { formatDatabaseID } from '@/data/read-replicas/replicas.utils'
 import { executeSql } from '@/data/sql/execute-sql-mutation'
+import type { DbQueryHook } from '@/hooks/analytics/useDbQuery'
 import { useLocalStorageQuery } from '@/hooks/misc/useLocalStorage'
 import { useSelectedProjectQuery } from '@/hooks/misc/useSelectedProject'
 import { DOCS_URL, IS_PLATFORM } from '@/lib/constants'
@@ -31,16 +31,11 @@ import { SHORTCUT_IDS } from '@/state/shortcuts/registry'
 import { useShortcut } from '@/state/shortcuts/useShortcut'
 
 interface WithStatementsProps {
-  queryHitRate: PresetHookResult
   queryPerformanceQuery: QueryPerformanceInfiniteHook
-  queryMetrics: PresetHookResult
+  queryMetrics: DbQueryHook
 }
 
-export const WithStatements = ({
-  queryHitRate,
-  queryPerformanceQuery,
-  queryMetrics,
-}: WithStatementsProps) => {
+export const WithStatements = ({ queryPerformanceQuery, queryMetrics }: WithStatementsProps) => {
   const { ref } = useParams()
   const { data: project } = useSelectedProjectQuery()
   const state = useDatabaseSelectorStateSnapshot()
@@ -57,8 +52,11 @@ export const WithStatements = ({
   const isPrimaryDatabase = state.selectedDatabaseId === ref
   const formattedDatabaseId = formatDatabaseID(state.selectedDatabaseId ?? '')
 
-  const hitRateError = 'error' in queryHitRate ? queryHitRate.error : null
-  const metricsError = 'error' in queryMetrics ? queryMetrics.error : null
+  // The reset function clears the entire cluster on shared installations.
+  const canReset =
+    IS_PLATFORM ||
+    Boolean(project && !/^owner_[a-f0-9]{32}$/.test(project.studioDatabaseRole ?? ''))
+  const metricsError = queryMetrics.error
   const mainQueryError = queryError || null
 
   const [showResetgPgStatStatements, setShowResetgPgStatStatements] = useState(false)
@@ -74,16 +72,19 @@ export const WithStatements = ({
 
   const handleRefresh = () => {
     runQuery()
-    queryHitRate.runQuery()
     queryMetrics.runQuery()
   }
 
   useShortcut(SHORTCUT_IDS.OBSERVABILITY_REFRESH, handleRefresh, {
     enabled: !isRefetching,
   })
-  useShortcut(SHORTCUT_IDS.OBSERVABILITY_RESET_REPORT, () => {
-    setShowResetgPgStatStatements(true)
-  })
+  useShortcut(
+    SHORTCUT_IDS.OBSERVABILITY_RESET_REPORT,
+    () => {
+      setShowResetgPgStatStatements(true)
+    },
+    { enabled: canReset }
+  )
 
   const processedData = useMemo(() => {
     return transformStatementDataToRows(data || [], indexAdvisor === 'true')
@@ -125,19 +126,6 @@ export const WithStatements = ({
   ])
 
   useEffect(() => {
-    if (hitRateError) {
-      captureQueryPerformanceError(hitRateError, {
-        projectRef: ref,
-        databaseIdentifier: state.selectedDatabaseId,
-        queryPreset: 'queryHitRate',
-        queryType: 'hitRate',
-        postgresVersion: project?.dbVersion,
-        databaseType: isPrimaryDatabase ? 'primary' : 'read-replica',
-      })
-    }
-  }, [hitRateError, ref, state.selectedDatabaseId, project?.dbVersion, isPrimaryDatabase])
-
-  useEffect(() => {
     if (metricsError) {
       captureQueryPerformanceError(metricsError, {
         projectRef: ref,
@@ -150,14 +138,8 @@ export const WithStatements = ({
     }
   }, [metricsError, ref, state.selectedDatabaseId, project?.dbVersion, isPrimaryDatabase])
 
-  const hasError = mainQueryError || hitRateError || metricsError
-  const errorMessage = mainQueryError
-    ? getErrorMessage(mainQueryError) || 'Failed to load query performance data'
-    : hitRateError
-      ? getErrorMessage(hitRateError) || 'Failed to load cache hit rate data'
-      : metricsError
-        ? getErrorMessage(metricsError) || 'Failed to load query metrics'
-        : null
+  const hasError = Boolean(mainQueryError || metricsError)
+  const errorMessage = getErrorMessage(mainQueryError || metricsError)
 
   const isPgStatStatementsNotInstalled =
     typeof errorMessage === 'string' &&
@@ -186,7 +168,7 @@ export const WithStatements = ({
           )}
         </div>
       )}
-      <QueryPerformanceMetrics />
+      {!metricsError && <QueryPerformanceMetrics query={queryMetrics} />}
       <QueryPerformanceFilterBar
         showRolesFilter
         showSourceFilter
@@ -205,20 +187,21 @@ export const WithStatements = ({
                 className="w-[26px]"
               />
             </ShortcutTooltip>
-            <ShortcutTooltip
-              shortcutId={SHORTCUT_IDS.OBSERVABILITY_RESET_REPORT}
-              label="Reset report"
-              side="top"
-            >
-              <Button
-                aria-label="Reset report"
-                size="tiny"
-                icon={<RotateCcwIcon />}
-                onClick={() => setShowResetgPgStatStatements(true)}
-                className="w-[26px]"
-              />
-            </ShortcutTooltip>
-
+            {canReset && (
+              <ShortcutTooltip
+                shortcutId={SHORTCUT_IDS.OBSERVABILITY_RESET_REPORT}
+                label="Reset report"
+                side="top"
+              >
+                <Button
+                  aria-label="Reset report"
+                  size="tiny"
+                  icon={<RotateCcwIcon />}
+                  onClick={() => setShowResetgPgStatStatements(true)}
+                  className="w-[26px]"
+                />
+              </ShortcutTooltip>
+            )}{' '}
             <DownloadResultsButton
               results={processedData}
               fileName={`Supabase Query Performance Statements (${ref})`}
@@ -259,16 +242,17 @@ export const WithStatements = ({
         >
           <XIcon size="14" />
         </Button>
-        <div className="w-[33%] flex flex-col gap-y-1 text-sm">
-          <p>Reset report</p>
-          <p className="text-xs text-foreground-light">
-            Consider resetting the analysis after optimizing any queries
-          </p>
-          <Button className="mt-3! w-min" onClick={() => setShowResetgPgStatStatements(true)}>
-            Reset report
-          </Button>
-        </div>
-
+        {canReset && (
+          <div className="w-[33%] flex flex-col gap-y-1 text-sm">
+            <p>Reset report</p>
+            <p className="text-xs text-foreground-light">
+              Consider resetting the analysis after optimizing any queries
+            </p>
+            <Button className="mt-3! w-min" onClick={() => setShowResetgPgStatStatements(true)}>
+              Reset report
+            </Button>
+          </div>
+        )}{' '}
         <div className="w-[33%] flex flex-col gap-y-1 text-sm">
           <p>How is this report generated?</p>
           <Markdown
@@ -276,7 +260,6 @@ export const WithStatements = ({
             content={`This report uses the pg_stat_statements table, and pg_stat_statements extension. [Learn more here](${DOCS_URL}/guides/platform/performance#examining-query-performance).`}
           />
         </div>
-
         <div className="w-[33%] flex flex-col gap-y-1 text-sm">
           <p>Inspect your database for potential issues</p>
           <Markdown
@@ -288,7 +271,7 @@ export const WithStatements = ({
       </div>
 
       <ConfirmationModal
-        visible={showResetgPgStatStatements}
+        visible={canReset && showResetgPgStatStatements}
         size="medium"
         variant="destructive"
         title="Reset query performance analysis"
