@@ -4,10 +4,13 @@ import { useQuery } from '@tanstack/react-query'
 import { executeSql } from '../sql/execute-sql-mutation'
 import { databasePoliciesKeys } from './keys'
 import type { Policy } from '@/components/interfaces/Database/Policies/PolicyTableRow/PolicyTableRow.utils'
-import { unguarded } from '@/data/fetchers'
+import { readResponseError } from '@/data/error-classification'
+import { fetchHandler, handleError, unguarded } from '@/data/fetchers'
+import { isManagedStudioHost } from '@/data/studio-focus'
 import { useSelectedProjectQuery } from '@/hooks/misc/useSelectedProject'
 import { PROJECT_STATUS } from '@/lib/constants'
 import type { StudioError } from '@/lib/errors/studio-errors'
+import { storagePoliciesURL } from '@/lib/studio-boot'
 import type { UseCustomQueryOptions } from '@/types'
 
 type DatabasePoliciesVariables = {
@@ -22,6 +25,33 @@ export async function getDatabasePolicies(
   headersInit?: HeadersInit
 ) {
   if (!projectRef) throw new Error('projectRef is required')
+
+  if (
+    projectRef === 'default' &&
+    schemas?.length === 1 &&
+    schemas[0] === 'storage' &&
+    !headersInit &&
+    typeof window !== 'undefined' &&
+    isManagedStudioHost(window.location.hostname)
+  ) {
+    const response = await fetchHandler(storagePoliciesURL, {
+      signal,
+      credentials: 'include',
+    })
+    if (!response.ok) {
+      handleError(
+        readResponseError({
+          status: response.status,
+          headers: response.headers,
+          text: await response.text(),
+          endpoint: storagePoliciesURL,
+          method: 'GET',
+        })
+      )
+    }
+    const rows: PGPolicy[] = await response.json()
+    return rows.filter((policy) => policy.schema === 'storage')
+  }
 
   const { sql } = pgMeta.policies.list({ includedSchemas: schemas })
   const { result } = await executeSql(

@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { miscKeys } from './keys'
 import { fetchHandler } from '@/data/fetchers'
+import { isManagedStudioHost } from '@/data/studio-focus'
 import { BASE_PATH, IS_PLATFORM } from '@/lib/constants'
 import type { StudioError } from '@/lib/errors/studio-errors'
 import type { UseCustomQueryOptions } from '@/types'
@@ -27,6 +28,10 @@ export const useCLIReleaseVersionQuery = <TData = CLIReleaseVersionData>({
   useQuery<CLIReleaseVersionData, CLIReleaseVersionError, TData>({
     queryKey: miscKeys.cliReleaseVersion(),
     queryFn: () => getCLIReleaseVersion(),
-    enabled: enabled && !IS_PLATFORM,
+    // A hosted TatNet project has no local CLI to check for GitHub updates.
+    enabled:
+      enabled &&
+      !IS_PLATFORM &&
+      !(typeof window !== 'undefined' && isManagedStudioHost(window.location.hostname)),
     ...options,
   })
