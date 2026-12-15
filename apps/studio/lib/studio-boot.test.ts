@@ -1,0 +1,73 @@
+import { runInNewContext } from 'node:vm'
+import { expect, it, vi } from 'vitest'
+
+import { isManagedOwner } from './managed-owner'
+import { storageBootRetry } from './studio-boot'
+
+const ref = '0123456789abcdef0123456789abcdef'
+
+it('only treats project-specific owners as managed', () => {
+  expect(isManagedOwner('owner_' + ref)).toBe(true)
+  for (const role of [
+    undefined,
+    'postgres',
+    'supabase_admin',
+    'owner_test',
+    'owner_' + ref + '_ro',
+  ]) {
+    expect(isManagedOwner(role)).toBe(false)
+  }
+})
+
+function fixture() {
+  const values = new Map<string, string>()
+  const location = {
+    hostname: ref + '.supa.tatnet.cloud',
+    pathname: '/project/default/storage/files/policies',
+    href: 'initial',
+    reload: vi.fn(),
+  }
+  const loader = { isConnected: true }
+  const document = { getElementById: () => loader, hidden: false }
+  const navigator = { onLine: true }
+  const sessionStorage = { getItem: values.get.bind(values), setItem: values.set.bind(values) }
+  const run = (beforeTimeout?: () => void) =>
+    runInNewContext(storageBootRetry, {
+      location,
+      document,
+      navigator,
+      sessionStorage,
+      setTimeout: (fn: () => void) => {
+        beforeTimeout?.()
+        fn()
+      },
+    })
+  return { run, location, loader, document, navigator, sessionStorage }
+}
+
+it('retries a stalled document only once even across another failed boot', () => {
+  const { run, location } = fixture()
+  run()
+  run()
+  expect(location.reload).toHaveBeenCalledTimes(1)
+})
+
+it.each(['hidden', 'offline', 'hydrated', 'navigated', 'editor', 'external', 'blocked'])(
+  'leaves a %s tab alone',
+  (state) => {
+    const { run, location, document, navigator, loader, sessionStorage } = fixture()
+    if (state === 'hidden') document.hidden = true
+    if (state === 'offline') navigator.onLine = false
+    if (state === 'hydrated') loader.isConnected = false
+    if (state === 'editor') location.pathname = '/project/default/sql/new'
+    if (state === 'external') location.hostname = 'localhost'
+    if (state === 'blocked')
+      sessionStorage.getItem = () => {
+        throw new Error('disabled')
+      }
+    run(() => {
+      if (state === 'navigated') location.href = 'changed'
+    })
+    expect(location.reload).not.toHaveBeenCalled()
+  }
+)

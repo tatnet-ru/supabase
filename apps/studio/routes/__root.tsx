@@ -91,6 +91,7 @@ import { configureMonacoLoader } from '@/lib/configure-monaco-loader'
 import { API_URL, BASE_PATH, IS_PLATFORM, useDefaultProvider } from '@/lib/constants'
 import { TimezoneProvider, useTimezone } from '@/lib/datetime'
 import { splitInternalUrl } from '@/lib/internal-url'
+import { storageBootRetry } from '@/lib/studio-boot'
 // Custom adapter instead of `nuqs/adapters/tanstack-router` — the stock one
 // injects a trailing slash before the query on every nuqs write (see module).
 import { NuqsAdapter } from '@/lib/nuqs-tanstack-adapter'
@@ -458,6 +459,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
             ]}
           />
         )}
+        {!IS_PLATFORM && <script dangerouslySetInnerHTML={{ __html: storageBootRetry }} />}
         <Scripts />
       </body>
     </html>

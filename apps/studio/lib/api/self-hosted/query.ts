@@ -6,6 +6,7 @@ import { withOwnerQueryLimit } from './query-limit'
 import { databaseErrorSchema, PgMetaDatabaseError, WrappedResult } from './types'
 import { assertSelfHosted, encryptString, getConnectionString } from './util'
 import { PG_META_URL } from '@/lib/constants/index'
+import { isManagedOwner } from '@/lib/managed-owner'
 
 export type QueryOptions = {
   query: string
@@ -23,7 +24,7 @@ export async function executeQuery<T = unknown>(
   options: QueryOptions
 ): Promise<WrappedResult<T[]>> {
   assertSelfHosted()
-  if (/^owner_[a-f0-9]{32}$/.test(POSTGRES_USER_READ_WRITE)) {
+  if (isManagedOwner(POSTGRES_USER_READ_WRITE)) {
     return withOwnerQueryLimit(() => sendQuery<T>(options))
   }
   return sendQuery<T>(options)
