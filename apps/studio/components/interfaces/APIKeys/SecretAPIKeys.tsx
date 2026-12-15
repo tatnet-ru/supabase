@@ -8,6 +8,7 @@ import { GenericSkeletonLoader } from 'ui-patterns/ShimmeringLoader'
 
 import { APIKeyRow } from './APIKeyRow'
 import { CreateSecretAPIKeyDialog } from './CreateSecretAPIKeyDialog'
+import { RotateSecretKey } from './RotateSecretKey'
 import { AlertError } from '@/components/ui/AlertError'
 import { FormHeader } from '@/components/ui/Forms/FormHeader'
 import { NoPermission } from '@/components/ui/NoPermission'
@@ -80,7 +81,13 @@ export const SecretAPIKeys = () => {
       <FormHeader
         title="Secret keys"
         description="These API keys allow privileged access to your project's APIs. Use in servers, functions, workers or other backend components of your application."
-        actions={IS_PLATFORM ? <CreateSecretAPIKeyDialog /> : null}
+        actions={
+          IS_PLATFORM ? (
+            <CreateSecretAPIKeyDialog />
+          ) : secretApiKeys.length === 1 && apiKeysGrant.status === 'granted' ? (
+            <RotateSecretKey />
+          ) : null
+        }
       />
 
       {apiKeysGrant.status === 'denied' ? (
