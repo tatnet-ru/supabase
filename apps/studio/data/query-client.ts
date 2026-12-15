@@ -1,6 +1,13 @@
-import { MutationCache, onlineManager, QueryCache, QueryClient } from '@tanstack/react-query'
+import {
+  focusManager,
+  MutationCache,
+  onlineManager,
+  QueryCache,
+  QueryClient,
+} from '@tanstack/react-query'
 import { useState } from 'react'
 
+import { isManagedStudioHost, listenForStudioFocus } from './studio-focus'
 import { IS_PLATFORM } from '@/lib/constants'
 import { reportQueryError } from '@/lib/errors/report-studio-error'
 import { isStudioError } from '@/lib/errors/studio-errors'
@@ -9,6 +16,9 @@ import { isStudioError } from '@/lib/errors/studio-errors'
 // so we can pretend we're online all the time
 if (!IS_PLATFORM) {
   onlineManager.setOnline(true)
+  if (typeof window !== 'undefined' && isManagedStudioHost(window.location.hostname)) {
+    focusManager.setEventListener(listenForStudioFocus)
+  }
 }
 
 // OpenAPI path patterns, as set on `error.endpoint`

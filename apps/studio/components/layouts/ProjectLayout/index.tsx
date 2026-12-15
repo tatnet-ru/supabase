@@ -51,6 +51,7 @@ import { BANNER_ID, useBannerStack } from '@/components/ui/BannerStack/BannerSta
 import { ButtonTooltip } from '@/components/ui/ButtonTooltip'
 import PartnerIcon from '@/components/ui/PartnerIcon'
 import { ResourceExhaustionWarningBanner } from '@/components/ui/ResourceExhaustionWarningBanner/ResourceExhaustionWarningBanner'
+import { isManagedStudioHost } from '@/data/studio-focus'
 import { useCustomContent } from '@/hooks/custom-content/useCustomContent'
 import { useLocalStorageQuery } from '@/hooks/misc/useLocalStorage'
 import { useSelectedOrganizationQuery } from '@/hooks/misc/useSelectedOrganization'
@@ -232,7 +233,7 @@ export const ProjectLayout = forwardRef<HTMLDivElement, PropsWithChildren<Projec
       !isProjectIntegrationBannerDismissed
 
     useEffect(() => {
-      if (IS_PLATFORM || !/^[a-f0-9]{32}\.supa\.tatnet\.cloud$/.test(location.hostname)) return
+      if (IS_PLATFORM || !isManagedStudioHost(location.hostname)) return
 
       // After a successful boot the next idle cycle needs a fresh retry budget.
       // Keep the router's own history keys and the original URL intact.

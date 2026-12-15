@@ -8,6 +8,9 @@
 #    docker builder prune
 #    docker build . -f apps/studio/Dockerfile --target production -t studio:latest --no-cache
 
+ARG PREVIOUS_STUDIO=scratch
+ARG PREVIOUS_PLATFORM=linux/amd64
+FROM --platform=${PREVIOUS_PLATFORM} ${PREVIOUS_STUDIO} AS previous
 FROM node:26-slim AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
@@ -52,7 +55,11 @@ CMD ["pnpm", "dev:studio"]
 
 # Compile TanStack Start (Vite + Nitro)
 FROM dev AS build
-RUN NODE_OPTIONS=--max-old-space-size=4096 pnpm --filter studio run build
+ARG PREVIOUS_STUDIO
+RUN --mount=from=previous,target=/previous \
+  if [ "$PREVIOUS_STUDIO" != scratch ]; then \
+    export TATNET_PREVIOUS_STUDIO_OUTPUT=/previous/app/apps/studio/.output; \
+  fi && NODE_OPTIONS=--max-old-space-size=4096 pnpm --filter studio run build
 
 # Assemble the runtime tree at /srv. Nitro's node-server output is
 # self-contained (`.output/server` bundles the app with its traced

@@ -13,6 +13,7 @@ import { nitro } from 'nitro/vite'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 
 import { PRERENDERED_ROUTES } from './lib/prerendered-routes'
+import { retainStudioAssets } from './scripts/retain-studio-assets'
 import { vercelSpaRoutes } from './scripts/vercel-spa-routes'
 import { getSecurityHeaders } from './security-headers'
 
@@ -759,6 +760,17 @@ export default defineConfig(({ command, mode }) => {
       umdAmdShortCircuit(),
       assertNoChunkCycles(),
       workersFollowClientAssetsDir(),
+      {
+        name: 'studio-retain-previous-assets',
+        apply: 'build',
+        applyToEnvironment: (environment) => environment.name === 'client',
+        writeBundle({ dir }) {
+          const previous = process.env.TATNET_PREVIOUS_STUDIO_OUTPUT
+          if (!previous) return
+          if (!dir) this.error('Missing Studio client output directory')
+          retainStudioAssets(dir, previous)
+        },
+      },
       serverSourceMaps(),
       devtools(),
       tailwindcss(),
