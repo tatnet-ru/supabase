@@ -22,6 +22,7 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 import type { QueryClient } from '@tanstack/react-query'
 import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools'
 import {
+  Asset,
   createRootRouteWithContext,
   HeadContent,
   Outlet,
@@ -29,6 +30,8 @@ import {
   Scripts,
   useHydrated,
   useLocation,
+  useRouter,
+  useTags,
   type AnyRouter,
   type ErrorComponentProps,
 } from '@tanstack/react-router'
@@ -92,6 +95,7 @@ import { API_URL, BASE_PATH, IS_PLATFORM, useDefaultProvider } from '@/lib/const
 import { TimezoneProvider, useTimezone } from '@/lib/datetime'
 import { splitInternalUrl } from '@/lib/internal-url'
 import { storageBootRetry } from '@/lib/studio-boot'
+import { shouldRenderStudioTag } from '@/lib/studio-preloads'
 // Custom adapter instead of `nuqs/adapters/tanstack-router` — the stock one
 // injects a trailing slash before the query on every nuqs write (see module).
 import { NuqsAdapter } from '@/lib/nuqs-tanstack-adapter'
@@ -430,6 +434,14 @@ function RootComponent() {
   )
 }
 
+function StudioHead() {
+  const tags = useTags()
+  const nonce = useRouter().options.ssr?.nonce
+  return tags
+    .filter(shouldRenderStudioTag)
+    .map((tag) => <Asset {...tag} key={JSON.stringify(tag)} nonce={nonce} />)
+}
+
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
   const isTestEnv = process.env.NEXT_PUBLIC_NODE_ENV === 'test'
 
@@ -438,9 +450,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
     // color-scheme onto <html> from localStorage pre-hydration, which the
     // prerendered shell can't know. Scoped to this element only.
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <HeadContent />
-      </head>
+      <head>{IS_PLATFORM ? <HeadContent /> : <StudioHead />}</head>
       <body>
         {children}
         {!isTestEnv && (

@@ -236,6 +236,13 @@ export const ProjectLayout = forwardRef<HTMLDivElement, PropsWithChildren<Projec
     useEffect(() => {
       if (IS_PLATFORM || !isManagedStudioHost(location.hostname)) return
 
+      // A direct 200 never runs the edge startup shell. Remember that
+      // success too, so another tab can suppress a brief warm-start flash.
+      try {
+        localStorage.setItem('tatnet.studio.lastReady', String(Date.now()))
+      } catch {
+        // The dashboard also works with storage disabled.
+      }
       try {
         sessionStorage.removeItem('studio:storage-boot-retry')
       } catch {

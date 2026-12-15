@@ -317,17 +317,23 @@ describe('ProjectLayout title', () => {
     vi.stubGlobal('location', { ...window.location, hostname })
     vi.stubGlobal('navigator', { serviceWorker: { register } })
     vi.stubGlobal('NavigationPreloadManager', class {})
+    const readyKey = 'tatnet.studio.lastReady'
+    localStorage.removeItem(readyKey)
+    const start = Date.now()
     const previous = history.state
     history.replaceState({ studioAttempt: 1, studioDeadline: 1, key: 'router' }, '')
     try {
       renderLayout()
       if (enabled) {
+        expect(Number(localStorage.getItem(readyKey))).toBeGreaterThanOrEqual(start)
         expect(register).toHaveBeenCalledWith('/project/default/studio-start.js')
         expect(history.state).toEqual({ key: 'router' })
       } else {
+        expect(localStorage.getItem(readyKey)).toBeNull()
         expect(register).not.toHaveBeenCalled()
       }
     } finally {
+      localStorage.removeItem(readyKey)
       history.replaceState(previous, '')
       vi.unstubAllGlobals()
     }
