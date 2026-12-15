@@ -3,6 +3,7 @@ import { expect, it, vi } from 'vitest'
 
 import { isManagedOwner } from './managed-owner'
 import { storageBootRetry } from './studio-boot'
+import { shouldRenderStudioTag } from './studio-preloads'
 
 const ref = '0123456789abcdef0123456789abcdef'
 
@@ -71,3 +72,20 @@ it.each(['hidden', 'offline', 'hydrated', 'navigated', 'editor', 'external', 'bl
     expect(location.reload).not.toHaveBeenCalled()
   }
 )
+
+it('keeps the entry and styles but lets imports load the other 259 chunks after authentication', () => {
+  const links = Array.from({ length: 259 }, (_, i) => ({
+    tag: 'link',
+    attrs: { rel: 'modulepreload', href: '/assets/dep' + i + '-abcd1234.js' },
+  }))
+  const entry = { tag: 'link', attrs: { rel: 'modulepreload', href: '/assets/index-A0_a-Xyz.js' } }
+  const styles = { tag: 'link', attrs: { rel: 'stylesheet', href: '/assets/index-aabbccdd.css' } }
+  const script = { tag: 'script' }
+  const other = { tag: 'link', attrs: { rel: 'modulepreload', href: '/external/module.js' } }
+  expect([entry, ...links, styles, script, other].filter(shouldRenderStudioTag)).toEqual([
+    entry,
+    styles,
+    script,
+    other,
+  ])
+})

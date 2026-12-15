@@ -53,6 +53,7 @@ jobs:
           lib/api/self-hosted/query-limit.test.ts
           data/studio-focus.test.ts
           lib/studio-boot.test.ts
+          components/layouts/ProjectLayout/index.test.tsx
           data/database/supamonitor-enabled-query.test.tsx
           scripts/__tests__/retain-studio-assets.test.ts
           lib/constants/tatnet.test.ts
