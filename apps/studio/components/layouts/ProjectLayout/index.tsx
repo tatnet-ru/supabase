@@ -126,6 +126,21 @@ export interface ProjectLayoutProps {
   productMenuClassName?: string
 }
 
+// The first page can load before registration or outside the worker scope
+// (/project/default). Share only its timestamp, even across worker restarts.
+async function rememberStudioReady(readyAt: string) {
+  try {
+    if (!('caches' in window)) return
+    const cache = await window.caches.open('tatnet.studio.startup')
+    await cache.put(
+      '/project/default/.last-ready',
+      new Response(null, { headers: { 'X-Studio-Ready': readyAt } })
+    )
+  } catch {
+    // A restricted browser can deny even the CacheStorage getter.
+  }
+}
+
 export const ProjectLayout = forwardRef<HTMLDivElement, PropsWithChildren<ProjectLayoutProps>>(
   (
     {
@@ -238,8 +253,9 @@ export const ProjectLayout = forwardRef<HTMLDivElement, PropsWithChildren<Projec
 
       // A direct 200 never runs the edge startup shell. Remember that
       // success too, so another tab can suppress a brief warm-start flash.
+      const readyAt = String(Date.now())
       try {
-        localStorage.setItem('tatnet.studio.lastReady', String(Date.now()))
+        localStorage.setItem('tatnet.studio.lastReady', readyAt)
       } catch {
         // The dashboard also works with storage disabled.
       }
@@ -261,6 +277,7 @@ export const ProjectLayout = forwardRef<HTMLDivElement, PropsWithChildren<Projec
       // Only Studio deep links. The gateway still handles first visits and
       // browsers that block or do not support navigation preload.
       if ('serviceWorker' in navigator && 'NavigationPreloadManager' in window) {
+        void rememberStudioReady(readyAt)
         void navigator.serviceWorker.register('/project/default/studio-start.js').catch(() => {})
       }
       return listenForStudioUpdate(() => {

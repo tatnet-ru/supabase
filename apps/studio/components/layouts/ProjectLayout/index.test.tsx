@@ -312,29 +312,64 @@ describe('ProjectLayout title', () => {
   it.each([
     ['0123456789abcdef0123456789abcdef.supa.tatnet.cloud', true],
     ['other.example.com', false],
-  ] as const)('limits the startup worker to managed Studio hosts (%s)', (hostname, enabled) => {
+  ] as const)(
+    'limits the startup worker to managed Studio hosts (%s)',
+    async (hostname, enabled) => {
+      const put = vi.fn()
+      const open = vi.fn().mockResolvedValue({ put })
+      vi.stubGlobal('caches', { open })
+      const register = vi.fn().mockResolvedValue({})
+      vi.stubGlobal('location', { ...window.location, hostname })
+      vi.stubGlobal('navigator', { serviceWorker: { register } })
+      vi.stubGlobal('NavigationPreloadManager', class {})
+      const readyKey = 'tatnet.studio.lastReady'
+      localStorage.removeItem(readyKey)
+      const start = Date.now()
+      const previous = history.state
+      history.replaceState({ studioAttempt: 1, studioDeadline: 1, key: 'router' }, '')
+      try {
+        renderLayout()
+        if (enabled) {
+          expect(Number(localStorage.getItem(readyKey))).toBeGreaterThanOrEqual(start)
+          expect(register).toHaveBeenCalledWith('/project/default/studio-start.js')
+          expect(history.state).toEqual({ key: 'router' })
+          await waitFor(() => expect(put).toHaveBeenCalledTimes(1))
+          expect(open).toHaveBeenCalledWith('tatnet.studio.startup')
+          const [path, marker] = put.mock.calls[0]
+          expect(path).toBe('/project/default/.last-ready')
+          expect(marker.headers.get('X-Studio-Ready')).toBe(localStorage.getItem(readyKey))
+          expect(marker.body).toBeNull()
+        } else {
+          expect(localStorage.getItem(readyKey)).toBeNull()
+          expect(register).not.toHaveBeenCalled()
+          expect(open).not.toHaveBeenCalled()
+        }
+      } finally {
+        localStorage.removeItem(readyKey)
+        history.replaceState(previous, '')
+        vi.unstubAllGlobals()
+      }
+    }
+  )
+
+  it('still registers the worker when Cache Storage is blocked', () => {
     const register = vi.fn().mockResolvedValue({})
-    vi.stubGlobal('location', { ...window.location, hostname })
+    vi.stubGlobal('location', {
+      ...window.location,
+      hostname: '0123456789abcdef0123456789abcdef.supa.tatnet.cloud',
+    })
     vi.stubGlobal('navigator', { serviceWorker: { register } })
     vi.stubGlobal('NavigationPreloadManager', class {})
-    const readyKey = 'tatnet.studio.lastReady'
-    localStorage.removeItem(readyKey)
-    const start = Date.now()
-    const previous = history.state
-    history.replaceState({ studioAttempt: 1, studioDeadline: 1, key: 'router' }, '')
+    vi.stubGlobal('caches', {
+      open() {
+        throw new DOMException('Blocked', 'SecurityError')
+      },
+    })
     try {
       renderLayout()
-      if (enabled) {
-        expect(Number(localStorage.getItem(readyKey))).toBeGreaterThanOrEqual(start)
-        expect(register).toHaveBeenCalledWith('/project/default/studio-start.js')
-        expect(history.state).toEqual({ key: 'router' })
-      } else {
-        expect(localStorage.getItem(readyKey)).toBeNull()
-        expect(register).not.toHaveBeenCalled()
-      }
+      expect(register).toHaveBeenCalledWith('/project/default/studio-start.js')
     } finally {
-      localStorage.removeItem(readyKey)
-      history.replaceState(previous, '')
+      localStorage.removeItem('tatnet.studio.lastReady')
       vi.unstubAllGlobals()
     }
   })
