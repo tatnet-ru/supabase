@@ -7,6 +7,7 @@ import { executeSql } from '@/data/sql/execute-sql-mutation'
 import { useSelectedProjectQuery } from '@/hooks/misc/useSelectedProject'
 import { PROJECT_STATUS } from '@/lib/constants'
 import type { StudioError } from '@/lib/errors/studio-errors'
+import { isManagedOwner } from '@/lib/managed-owner'
 import type { UseCustomQueryOptions } from '@/types'
 
 export type SupamonitorEnabledVariables = {
@@ -42,12 +43,15 @@ export const useSupamonitorEnabledQuery = <TData = SupamonitorEnabledData>(
   }: UseCustomQueryOptions<SupamonitorEnabledData, SupamonitorEnabledError, TData> = {}
 ) => {
   const { data: project } = useSelectedProjectQuery()
-  const isActive = project?.status === PROJECT_STATUS.ACTIVE_HEALTHY
+  // Reading shared_preload_libraries requires cluster privileges. Managed
+  // projects use pg_stat_statements without probing that setting.
+  const canProbe =
+    project?.status === PROJECT_STATUS.ACTIVE_HEALTHY && !isManagedOwner(project.studioDatabaseRole)
 
   return useQuery<SupamonitorEnabledData, SupamonitorEnabledError, TData>({
     queryKey: databaseKeys.supamonitorEnabled(projectRef),
     queryFn: () => getSupamonitorEnabled({ projectRef, connectionString }),
-    enabled: enabled && typeof projectRef !== 'undefined' && isActive,
+    enabled: enabled && typeof projectRef !== 'undefined' && canProbe,
     ...options,
   })
 }

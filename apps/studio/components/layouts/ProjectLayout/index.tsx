@@ -12,6 +12,7 @@ import {
   type PropsWithChildren,
   type ReactNode,
 } from 'react'
+import { toast } from 'sonner'
 import {
   Alert,
   AlertDescription,
@@ -51,7 +52,7 @@ import { BANNER_ID, useBannerStack } from '@/components/ui/BannerStack/BannerSta
 import { ButtonTooltip } from '@/components/ui/ButtonTooltip'
 import PartnerIcon from '@/components/ui/PartnerIcon'
 import { ResourceExhaustionWarningBanner } from '@/components/ui/ResourceExhaustionWarningBanner/ResourceExhaustionWarningBanner'
-import { isManagedStudioHost } from '@/data/studio-focus'
+import { isManagedStudioHost, listenForStudioUpdate } from '@/data/studio-focus'
 import { useCustomContent } from '@/hooks/custom-content/useCustomContent'
 import { useLocalStorageQuery } from '@/hooks/misc/useLocalStorage'
 import { useSelectedOrganizationQuery } from '@/hooks/misc/useSelectedOrganization'
@@ -235,6 +236,12 @@ export const ProjectLayout = forwardRef<HTMLDivElement, PropsWithChildren<Projec
     useEffect(() => {
       if (IS_PLATFORM || !isManagedStudioHost(location.hostname)) return
 
+      try {
+        sessionStorage.removeItem('studio:storage-boot-retry')
+      } catch {
+        // Storage can be disabled by the browser.
+      }
+
       // After a successful boot the next idle cycle needs a fresh retry budget.
       // Keep the router's own history keys and the original URL intact.
       if (history.state?.studioDeadline) {
@@ -249,6 +256,16 @@ export const ProjectLayout = forwardRef<HTMLDivElement, PropsWithChildren<Projec
       if ('serviceWorker' in navigator && 'NavigationPreloadManager' in window) {
         void navigator.serviceWorker.register('/project/default/studio-start.js').catch(() => {})
       }
+      return listenForStudioUpdate(() => {
+        toast.info(
+          'Another tab opened a different version of Studio. Save your changes before reloading.',
+          {
+            id: 'studio-client-update',
+            duration: Infinity,
+            action: { label: 'Reload', onClick: () => window.location.reload() },
+          }
+        )
+      })
     }, [])
 
     useEffect(() => {

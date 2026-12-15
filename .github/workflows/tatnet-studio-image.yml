@@ -52,6 +52,8 @@ jobs:
           components/interfaces/Reports/Reports.queryPerformance.test.ts
           lib/api/self-hosted/query-limit.test.ts
           data/studio-focus.test.ts
+          lib/studio-boot.test.ts
+          data/database/supamonitor-enabled-query.test.tsx
           scripts/__tests__/retain-studio-assets.test.ts
           lib/constants/tatnet.test.ts
           lib/sentry-client-options.test.ts

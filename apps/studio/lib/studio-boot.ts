@@ -1,0 +1,20 @@
+// This must run even when a pending static import prevents the client from
+// executing. Restrict retries to the initial, read-only Storage document.
+export const storageBootRetry = `
+(() => {
+  if (!/^[a-f0-9]{32}\\.supa\\.tatnet\\.cloud$/.test(location.hostname) ||
+      !/^\\/project\\/default\\/storage\\/files\\/policies\\/?$/.test(location.pathname)) return
+  const loader = document.getElementById('studio-shell-loader')
+  if (!loader) return
+  const url = location.href
+  setTimeout(() => {
+    if (!loader.isConnected || location.href !== url || document.hidden || !navigator.onLine) return
+    try {
+      const key = 'studio:storage-boot-retry'
+      if (sessionStorage.getItem(key)) return
+      sessionStorage.setItem(key, '1')
+      location.reload()
+    } catch {}
+  }, 18000)
+})()
+`

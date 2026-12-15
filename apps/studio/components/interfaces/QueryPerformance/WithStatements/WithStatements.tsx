@@ -26,6 +26,7 @@ import { useLocalStorageQuery } from '@/hooks/misc/useLocalStorage'
 import { useSelectedProjectQuery } from '@/hooks/misc/useSelectedProject'
 import { DOCS_URL, IS_PLATFORM } from '@/lib/constants'
 import { getErrorMessage } from '@/lib/get-error-message'
+import { isManagedOwner } from '@/lib/managed-owner'
 import { useDatabaseSelectorStateSnapshot } from '@/state/database-selector'
 import { SHORTCUT_IDS } from '@/state/shortcuts/registry'
 import { useShortcut } from '@/state/shortcuts/useShortcut'
@@ -53,9 +54,7 @@ export const WithStatements = ({ queryPerformanceQuery, queryMetrics }: WithStat
   const formattedDatabaseId = formatDatabaseID(state.selectedDatabaseId ?? '')
 
   // The reset function clears the entire cluster on shared installations.
-  const canReset =
-    IS_PLATFORM ||
-    Boolean(project && !/^owner_[a-f0-9]{32}$/.test(project.studioDatabaseRole ?? ''))
+  const canReset = IS_PLATFORM || Boolean(project && !isManagedOwner(project.studioDatabaseRole))
   const metricsError = queryMetrics.error
   const mainQueryError = queryError || null
 

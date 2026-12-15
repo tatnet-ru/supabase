@@ -26,3 +26,23 @@ export function listenForStudioFocus(notify: () => void) {
     window.removeEventListener('focus', resume)
   }
 }
+
+// Compare entry chunks between tabs without polling (which would keep the
+// VM awake). Never silently reload a tab that may contain unsaved SQL.
+export function listenForStudioUpdate(notify: () => void) {
+  const entry = document.querySelector<HTMLScriptElement>(
+    'script[type="module"][src^="/assets/index-"]'
+  )?.src
+  if (!entry || !('BroadcastChannel' in window)) return
+  try {
+    const channel = new BroadcastChannel('tatnet-studio-client')
+    channel.onmessage = ({ data }) => {
+      if (typeof data === 'string' && data !== entry) notify()
+    }
+    channel.postMessage(entry)
+    return () => channel.close()
+  } catch {
+    // Partitioned or restricted browser contexts may block messaging.
+    return
+  }
+}
