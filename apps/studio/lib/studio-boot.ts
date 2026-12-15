@@ -1,3 +1,5 @@
+export const storagePoliciesURL = '/api/platform/pg-meta/default/policies?schema=storage'
+
 // This must run even when a pending static import prevents the client from
 // executing. Restrict retries to the initial, read-only Storage document.
 export const storageBootRetry = `
@@ -6,6 +8,16 @@ export const storageBootRetry = `
       !/^\\/project\\/default\\/storage\\/files\\/policies\\/?$/.test(location.pathname)) return
   const loader = document.getElementById('studio-shell-loader')
   if (!loader) return
+  // Start the authenticated read before the client imports and project query.
+  // The browser consumes this once for the matching fetch, including no-store.
+  if (!document.hidden) {
+    const link = document.createElement('link')
+    link.rel = 'preload'
+    link.as = 'fetch'
+    link.crossOrigin = 'use-credentials'
+    link.href = '${storagePoliciesURL}'
+    document.head.appendChild(link)
+  }
   const url = location.href
   setTimeout(() => {
     if (!loader.isConnected || location.href !== url || document.hidden || !navigator.onLine) return

@@ -1,3 +1,4 @@
+import pgMeta, { type PGPolicy } from '@supabase/pg-meta'
 import { createFileRoute } from '@tanstack/react-router'
 import { NextApiRequest, NextApiResponse } from 'next'
 
@@ -5,6 +6,7 @@ import { toWebHandler } from '@/compat/next/api'
 import { fetchGet } from '@/data/fetchers'
 import { constructHeaders } from '@/lib/api/apiHelpers'
 import { apiWrapper } from '@/lib/api/apiWrapper'
+import { executeQuery } from '@/lib/api/self-hosted/query'
 import { PG_META_URL } from '@/lib/constants'
 
 const nextHandler = (req: NextApiRequest, res: NextApiResponse) =>
@@ -24,6 +26,17 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
 const handleGetAll = async (req: NextApiRequest, res: NextApiResponse) => {
   const headers = constructHeaders(req.headers)
+  if (req.query.schema === 'storage') {
+    // Use the same connection and SQL as the editor, never a caller-provided query.
+    res.setHeader('Cache-Control', 'private, no-store')
+    const { sql } = pgMeta.policies.list({ includedSchemas: ['storage'] })
+    const { data, error } = await executeQuery<PGPolicy>({
+      query: sql,
+      headers,
+    })
+    if (error) return res.status(500).json({ message: error.message })
+    return res.status(200).json(data)
+  }
   const response = await fetchGet(`${PG_META_URL}/policies`, { headers })
 
   if (response.error) {

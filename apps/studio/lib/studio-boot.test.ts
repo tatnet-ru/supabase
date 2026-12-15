@@ -29,9 +29,17 @@ function fixture() {
     reload: vi.fn(),
   }
   const loader = { isConnected: true }
-  const document = { getElementById: () => loader, hidden: false }
+  const document = {
+    getElementById: () => loader,
+    hidden: false,
+    createElement: () => ({}),
+    head: { appendChild: vi.fn() },
+  }
   const navigator = { onLine: true }
-  const sessionStorage = { getItem: values.get.bind(values), setItem: values.set.bind(values) }
+  const sessionStorage = {
+    getItem: values.get.bind(values),
+    setItem: values.set.bind(values),
+  }
   const run = (beforeTimeout?: () => void) =>
     runInNewContext(storageBootRetry, {
       location,
@@ -78,14 +86,43 @@ it('keeps the entry and styles but lets imports load the other 259 chunks after 
     tag: 'link',
     attrs: { rel: 'modulepreload', href: '/assets/dep' + i + '-abcd1234.js' },
   }))
-  const entry = { tag: 'link', attrs: { rel: 'modulepreload', href: '/assets/index-A0_a-Xyz.js' } }
-  const styles = { tag: 'link', attrs: { rel: 'stylesheet', href: '/assets/index-aabbccdd.css' } }
+  const entry = {
+    tag: 'link',
+    attrs: { rel: 'modulepreload', href: '/assets/index-A0_a-Xyz.js' },
+  }
+  const styles = {
+    tag: 'link',
+    attrs: { rel: 'stylesheet', href: '/assets/index-aabbccdd.css' },
+  }
   const script = { tag: 'script' }
-  const other = { tag: 'link', attrs: { rel: 'modulepreload', href: '/external/module.js' } }
+  const other = {
+    tag: 'link',
+    attrs: { rel: 'modulepreload', href: '/external/module.js' },
+  }
   expect([entry, ...links, styles, script, other].filter(shouldRenderStudioTag)).toEqual([
     entry,
     styles,
     script,
     other,
   ])
+})
+
+it('preloads only the fixed Storage policy query on a managed Policies document', () => {
+  const { run, document, location } = fixture()
+  run()
+  expect(document.head.appendChild).toHaveBeenCalledWith({
+    rel: 'preload',
+    as: 'fetch',
+    crossOrigin: 'use-credentials',
+    href: '/api/platform/pg-meta/default/policies?schema=storage',
+  })
+  document.hidden = true
+  run()
+  document.hidden = false
+  location.pathname = '/project/default'
+  run()
+  location.pathname = '/project/default/storage/files/policies'
+  location.hostname = 'localhost'
+  run()
+  expect(document.head.appendChild).toHaveBeenCalledTimes(1)
 })
