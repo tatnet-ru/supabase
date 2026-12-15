@@ -761,6 +761,51 @@ export default defineConfig(({ command, mode }) => {
       assertNoChunkCycles(),
       workersFollowClientAssetsDir(),
       {
+        name: 'studio-storage-policy-preloads',
+        apply: 'build',
+        applyToEnvironment: (environment) => environment.name === 'client',
+        generateBundle(_, bundle) {
+          if (env.NEXT_PUBLIC_IS_PLATFORM === 'true') return
+          const chunks = Object.values(bundle).filter((c) => c.type === 'chunk')
+          const entry = chunks.find((c) => /^assets\/index-[\w-]{8}\.js$/.test(c.fileName))
+          const route = chunks.find((c) =>
+            c.moduleIds.some((id) => id.includes('/Storage/StoragePolicies/StoragePolicies.tsx'))
+          )
+          if (!entry || !route) return this.error('Missing Studio entry or Storage Policies chunk')
+          // Follow static imports only. Leave unrelated lazy screens untouched.
+          const visited = new Set<string>()
+          const visit = (name: string) => {
+            const chunk = bundle[name]
+            if (!chunk || chunk.type !== 'chunk' || visited.has(name)) return
+            visited.add(name)
+            chunk.imports.forEach(visit)
+          }
+          visit(entry.fileName)
+          for (const chunk of chunks) {
+            if (
+              chunk.moduleIds.some(
+                (id) =>
+                  id.includes('/routes/project/$ref.tsx?') ||
+                  id.includes('/routes/project/$ref/storage.tsx?')
+              )
+            )
+              visit(chunk.fileName)
+          }
+          visit(route.fileName)
+          const paths = [...visited]
+            .filter((name) => name !== entry.fileName)
+            .map((name) => '/' + name)
+          this.emitFile({
+            type: 'asset',
+            fileName: entry.fileName.replace('/index-', '/studio-policies-'),
+            source:
+              'if(!document.hidden)for(const href of ' +
+              JSON.stringify(paths) +
+              '){const link=document.createElement("link");link.rel="modulepreload";link.href=href;document.head.appendChild(link)}',
+          })
+        },
+      },
+      {
         name: 'studio-retain-previous-assets',
         apply: 'build',
         applyToEnvironment: (environment) => environment.name === 'client',
