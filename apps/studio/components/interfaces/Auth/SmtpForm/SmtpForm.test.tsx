@@ -41,6 +41,11 @@ const SMTP_CONFIGURED_CONFIG = {
 
 function mockAuthConfig(
   overrides: Partial<AuthConfigResponse> & {
+    TATNET_SMTP_PLAN?: string
+    TATNET_SMTP_CONNECTED?: boolean
+    TATNET_SMTP_PENDING?: boolean
+    TATNET_SMTP_VERIFICATION?: { email: string; expires_at: number }
+    TATNET_SMTP_RETRY_AT?: number
     SMTP_EGRESS_STATUS?: string
     SMTP_EGRESS_DETAIL?: string
   }
@@ -158,6 +163,65 @@ describe('TatNet SMTP', () => {
         { TATNET_SMTP: { action: 'remove', plan: 'free', email: 'user@example.org' } },
       ])
     )
+  })
+  test('Free restores a pending address after remount without sending another code', async () => {
+    const now = Math.floor(Date.now() / 1000)
+    const pending = {
+      TATNET_SMTP_PLAN: 'free',
+      TATNET_SMTP_CONNECTED: true,
+      TATNET_SMTP_PENDING: false,
+      TATNET_SMTP_VERIFICATION: { email: 'resume@example.org', expires_at: now + 600 },
+      TATNET_SMTP_RETRY_AT: now + 60,
+    }
+    mockAuthConfig(pending)
+    const view = customRender(<SmtpForm />)
+    await userEvent.click(await screen.findByLabelText('Verification code'))
+    await userEvent.paste('123456')
+    view.unmount()
+    customRender(<SmtpForm />)
+    expect(await screen.findByLabelText('Verification code')).toHaveValue('')
+    expect(screen.getByText(/resume@example.org/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Resend code' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Change address' }))
+    expect(await screen.findByLabelText('Recipient email')).toHaveValue('resume@example.org')
+    expect(screen.getByRole('button', { name: 'Send code' })).toBeDisabled()
+  })
+  test('Free can resend to the restored address after the cooldown', async () => {
+    const email = 'resume@example.org'
+    const config = {
+      TATNET_SMTP_PLAN: 'free',
+      TATNET_SMTP_CONNECTED: true,
+      TATNET_SMTP_PENDING: false,
+      TATNET_SMTP_VERIFICATION: { email, expires_at: Math.floor(Date.now() / 1000) + 400 },
+    }
+    mockAuthConfig(config)
+    const calls: unknown[] = []
+    addAPIMock({
+      method: 'patch',
+      path: '/platform/auth/:ref/config',
+      response: async ({ request }) => {
+        calls.push(await request.json())
+        return HttpResponse.json<AuthConfigResponse>(config as unknown as AuthConfigResponse)
+      },
+    })
+    customRender(<SmtpForm />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Resend code' }))
+    await vi.waitFor(() =>
+      expect(calls).toEqual([{ TATNET_SMTP: { action: 'send', plan: 'free', email } }])
+    )
+  })
+  test('Free restores the email field after expiry', async () => {
+    const expired = {
+      TATNET_SMTP_PLAN: 'free',
+      TATNET_SMTP_CONNECTED: true,
+      TATNET_SMTP_PENDING: false,
+      TATNET_SMTP_VERIFICATION: { email: 'expired@example.org', expires_at: 1 },
+    }
+    mockAuthConfig(expired)
+    customRender(<SmtpForm />)
+    expect(await screen.findByLabelText('Recipient email')).toHaveValue('expired@example.org')
+    expect(screen.queryByLabelText('Verification code')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send code' })).toBeEnabled()
   })
   test('Pro offers a priced one-click action alongside custom SMTP', async () => {
     const calls = setup('pro')
