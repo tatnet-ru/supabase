@@ -22,6 +22,7 @@ import * as z from 'zod'
 import { urlRegex } from '../Auth.constants'
 import { AUTH_TEMPLATE_RESET_TYPES } from '../EmailTemplates/EmailTemplates.constants'
 import { isBeforeFreeTierTemplateBlockCutoff } from '../EmailTemplates/EmailTemplates.utils'
+import { TatNetSmtp, tatNetSchema } from './TatNetSmtp'
 import { SmtpDisableConfirmationDialog } from './SmtpDisableConfirmationDialog'
 import { defaultDisabledSmtpFormValues, STORED_SECRET_PLACEHOLDER } from './SmtpForm.constants'
 import { generateFormValues, isSmtpEnabled } from './SmtpForm.utils'
@@ -260,6 +261,8 @@ export const SmtpForm = () => {
   // later as "the login codes never arrive". supa-control resolves the host
   // from inside the region and answers on the auth-config payload; "unknown"
   // deliberately says only that we could not check, never that it is blocked.
+  const tatnet = tatNetSchema.safeParse(authConfig).data
+  const canUseCustomSmtp = isSuccess && (!tatnet || tatnet.TATNET_SMTP_PLAN === 'pro')
   const smtpEgress = smtpEgressSchema.safeParse(authConfig)
   const { SMTP_EGRESS_STATUS: egressStatus, SMTP_EGRESS_DETAIL: egressDetail } = smtpEgress.success
     ? smtpEgress.data
@@ -268,7 +271,15 @@ export const SmtpForm = () => {
   return (
     <PageSection>
       <PageSectionContent>
-        {egressDetail && egressStatus !== 'open' && (
+        {tatnet && projectRef && (
+          <TatNetSmtp
+            config={tatnet}
+            projectRef={projectRef}
+            hasCustomSender={isSmtpEnabled(authConfig)}
+            disabled={!canUpdateConfig || isUpdatingConfig || isDirty}
+          />
+        )}
+        {canUseCustomSmtp && egressDetail && egressStatus !== 'open' && (
           <Admonition
             type={egressStatus === 'blocked' ? 'warning' : 'default'}
             title={
@@ -279,258 +290,260 @@ export const SmtpForm = () => {
             description={egressDetail}
           />
         )}
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)}>
-            <Card>
-              <CardContent>
-                <FormField
-                  control={form.control}
-                  name="ENABLE_SMTP"
-                  render={({ field }) => (
-                    <FormItemLayout
-                      layout="flex-row-reverse"
-                      label="Enable custom SMTP"
-                      description={
-                        <p className="text-sm text-foreground-lighter">
-                          Send auth emails through your custom SMTP provider.{' '}
-                          <InlineLink href={`/project/${projectRef}/auth/rate-limits`}>
-                            Rate limits
-                          </InlineLink>{' '}
-                          apply.
-                        </p>
-                      }
-                    >
-                      <FormControl>
-                        <Switch
-                          aria-label="Toggle SMTP"
-                          checked={field.value}
-                          onCheckedChange={field.onChange}
-                          disabled={!canUpdateConfig}
-                        />
-                      </FormControl>
-                    </FormItemLayout>
-                  )}
-                />
-              </CardContent>
+        {canUseCustomSmtp && (
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)}>
+              <Card>
+                <CardContent>
+                  <FormField
+                    control={form.control}
+                    name="ENABLE_SMTP"
+                    render={({ field }) => (
+                      <FormItemLayout
+                        layout="flex-row-reverse"
+                        label="Enable custom SMTP"
+                        description={
+                          <p className="text-sm text-foreground-lighter">
+                            Send auth emails through your custom SMTP provider.{' '}
+                            <InlineLink href={`/project/${projectRef}/auth/rate-limits`}>
+                              Rate limits
+                            </InlineLink>{' '}
+                            apply.
+                          </p>
+                        }
+                      >
+                        <FormControl>
+                          <Switch
+                            aria-label="Toggle SMTP"
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                            disabled={!canUpdateConfig}
+                          />
+                        </FormControl>
+                      </FormItemLayout>
+                    )}
+                  />
+                </CardContent>
 
-              {enableSmtp && (
-                <>
-                  <CardContent className="py-6">
-                    <div className="grid grid-cols-12 gap-6">
-                      <div className="col-span-4">
-                        <h3 className="text-sm mb-1">Sender details</h3>
-                        <p className="text-sm text-foreground-lighter text-balance">
-                          Configure the sender information for your emails.
-                        </p>
+                {enableSmtp && (
+                  <>
+                    <CardContent className="py-6">
+                      <div className="grid grid-cols-12 gap-6">
+                        <div className="col-span-4">
+                          <h3 className="text-sm mb-1">Sender details</h3>
+                          <p className="text-sm text-foreground-lighter text-balance">
+                            Configure the sender information for your emails.
+                          </p>
+                        </div>
+                        <div className="col-span-8 space-y-4">
+                          <FormField
+                            control={form.control}
+                            name="SMTP_ADMIN_EMAIL"
+                            render={({ field }) => (
+                              <FormItemLayout
+                                label="Sender email address"
+                                description="The email address the emails are sent from."
+                              >
+                                <FormControl>
+                                  <Input
+                                    {...field}
+                                    placeholder="noreply@yourdomain.com"
+                                    disabled={!canUpdateConfig}
+                                  />
+                                </FormControl>
+                              </FormItemLayout>
+                            )}
+                          />
+
+                          <FormField
+                            control={form.control}
+                            name="SMTP_SENDER_NAME"
+                            render={({ field }) => (
+                              <FormItemLayout
+                                label="Sender name"
+                                description="Name displayed in the recipient's inbox."
+                              >
+                                <FormControl>
+                                  <Input
+                                    {...field}
+                                    placeholder="Your Name"
+                                    disabled={!canUpdateConfig}
+                                  />
+                                </FormControl>
+                              </FormItemLayout>
+                            )}
+                          />
+                        </div>
                       </div>
-                      <div className="col-span-8 space-y-4">
-                        <FormField
-                          control={form.control}
-                          name="SMTP_ADMIN_EMAIL"
-                          render={({ field }) => (
-                            <FormItemLayout
-                              label="Sender email address"
-                              description="The email address the emails are sent from."
-                            >
-                              <FormControl>
-                                <Input
-                                  {...field}
-                                  placeholder="noreply@yourdomain.com"
-                                  disabled={!canUpdateConfig}
-                                />
-                              </FormControl>
-                            </FormItemLayout>
-                          )}
-                        />
+                    </CardContent>
 
-                        <FormField
-                          control={form.control}
-                          name="SMTP_SENDER_NAME"
-                          render={({ field }) => (
-                            <FormItemLayout
-                              label="Sender name"
-                              description="Name displayed in the recipient's inbox."
-                            >
-                              <FormControl>
-                                <Input
-                                  {...field}
-                                  placeholder="Your Name"
-                                  disabled={!canUpdateConfig}
-                                />
-                              </FormControl>
-                            </FormItemLayout>
-                          )}
-                        />
-                      </div>
-                    </div>
-                  </CardContent>
+                    <CardContent className="py-6">
+                      <div className="grid grid-cols-12 gap-6">
+                        <div className="col-span-4">
+                          <h3 className="text-sm mb-1">SMTP provider settings</h3>
+                          <p className="text-sm text-foreground-lighter text-balance">
+                            Your SMTP credentials will always be encrypted in our database.
+                          </p>
+                        </div>
+                        <div className="col-span-8 space-y-4">
+                          <FormField
+                            control={form.control}
+                            name="SMTP_HOST"
+                            render={({ field }) => (
+                              <FormItemLayout
+                                label="Host"
+                                description="Hostname or IP address of your SMTP server."
+                              >
+                                <FormControl>
+                                  <Input
+                                    {...field}
+                                    placeholder="your.smtp.host.com"
+                                    disabled={!canUpdateConfig}
+                                  />
+                                </FormControl>
+                              </FormItemLayout>
+                            )}
+                          />
 
-                  <CardContent className="py-6">
-                    <div className="grid grid-cols-12 gap-6">
-                      <div className="col-span-4">
-                        <h3 className="text-sm mb-1">SMTP provider settings</h3>
-                        <p className="text-sm text-foreground-lighter text-balance">
-                          Your SMTP credentials will always be encrypted in our database.
-                        </p>
-                      </div>
-                      <div className="col-span-8 space-y-4">
-                        <FormField
-                          control={form.control}
-                          name="SMTP_HOST"
-                          render={({ field }) => (
-                            <FormItemLayout
-                              label="Host"
-                              description="Hostname or IP address of your SMTP server."
-                            >
-                              <FormControl>
-                                <Input
-                                  {...field}
-                                  placeholder="your.smtp.host.com"
-                                  disabled={!canUpdateConfig}
-                                />
-                              </FormControl>
-                            </FormItemLayout>
-                          )}
-                        />
-
-                        {smtpHost?.endsWith('.gmail.com') && (
-                          <Admonition
-                            type="warning"
-                            title="Check your SMTP provider"
-                            description="It looks like the SMTP provider you entered is designed
+                          {smtpHost?.endsWith('.gmail.com') && (
+                            <Admonition
+                              type="warning"
+                              title="Check your SMTP provider"
+                              description="It looks like the SMTP provider you entered is designed
                             for sending personal rather than transactional email messages. Email deliverability may
                             be impacted."
-                            className="mb-4 bg-warning-200 border-warning-400"
+                              className="mb-4 bg-warning-200 border-warning-400"
+                            />
+                          )}
+
+                          <FormField
+                            control={form.control}
+                            name="SMTP_PORT"
+                            render={({ field }) => (
+                              <FormItemLayout
+                                label="Port number"
+                                description={
+                                  <>
+                                    <span className="block">
+                                      Port used by your SMTP server. Common ports include 465 and
+                                      587. Avoid using port 25 as it is often blocked by providers
+                                      to curb spam.
+                                    </span>
+                                  </>
+                                }
+                              >
+                                <FormControl>
+                                  <Input
+                                    type="number"
+                                    value={field.value}
+                                    onChange={(e) => field.onChange(e.target.value)}
+                                    placeholder="587"
+                                    disabled={!canUpdateConfig}
+                                  />
+                                </FormControl>
+                              </FormItemLayout>
+                            )}
                           />
-                        )}
 
-                        <FormField
-                          control={form.control}
-                          name="SMTP_PORT"
-                          render={({ field }) => (
-                            <FormItemLayout
-                              label="Port number"
-                              description={
-                                <>
-                                  <span className="block">
-                                    Port used by your SMTP server. Common ports include 465 and 587.
-                                    Avoid using port 25 as it is often blocked by providers to curb
-                                    spam.
-                                  </span>
-                                </>
-                              }
-                            >
-                              <FormControl>
-                                <Input
-                                  type="number"
-                                  value={field.value}
-                                  onChange={(e) => field.onChange(e.target.value)}
-                                  placeholder="587"
-                                  disabled={!canUpdateConfig}
-                                />
-                              </FormControl>
-                            </FormItemLayout>
-                          )}
-                        />
+                          <FormField
+                            control={form.control}
+                            name="SMTP_USER"
+                            render={({ field }) => (
+                              <FormItemLayout
+                                label="Username"
+                                description="Username for your SMTP server."
+                              >
+                                <FormControl>
+                                  <Input
+                                    {...field}
+                                    placeholder="SMTP Username"
+                                    disabled={!canUpdateConfig}
+                                  />
+                                </FormControl>
+                              </FormItemLayout>
+                            )}
+                          />
 
-                        <FormField
-                          control={form.control}
-                          name="SMTP_USER"
-                          render={({ field }) => (
-                            <FormItemLayout
-                              label="Username"
-                              description="Username for your SMTP server."
-                            >
-                              <FormControl>
-                                <Input
-                                  {...field}
-                                  placeholder="SMTP Username"
-                                  disabled={!canUpdateConfig}
-                                />
-                              </FormControl>
-                            </FormItemLayout>
-                          )}
-                        />
-
-                        <FormField
-                          control={form.control}
-                          name="SMTP_PASS"
-                          render={({ field }) => (
-                            <FormItemLayout
-                              label="Password"
-                              description={
-                                isSmtpEnabled(authConfig)
-                                  ? 'Stored password is hidden. Enter a new password to replace it.'
-                                  : 'Password for your SMTP server.'
-                              }
-                            >
-                              <FormControl>
-                                <Input
-                                  {...field}
-                                  type="password"
-                                  autoComplete="new-password"
-                                  data-1p-ignore
-                                  data-lpignore="true"
-                                  data-form-type="other"
-                                  data-bwignore
-                                  placeholder={
-                                    isSmtpEnabled(authConfig)
-                                      ? STORED_SECRET_PLACEHOLDER
-                                      : undefined
-                                  }
-                                  disabled={!canUpdateConfig}
-                                />
-                              </FormControl>
-                            </FormItemLayout>
-                          )}
-                        />
+                          <FormField
+                            control={form.control}
+                            name="SMTP_PASS"
+                            render={({ field }) => (
+                              <FormItemLayout
+                                label="Password"
+                                description={
+                                  isSmtpEnabled(authConfig)
+                                    ? 'Stored password is hidden. Enter a new password to replace it.'
+                                    : 'Password for your SMTP server.'
+                                }
+                              >
+                                <FormControl>
+                                  <Input
+                                    {...field}
+                                    type="password"
+                                    autoComplete="new-password"
+                                    data-1p-ignore
+                                    data-lpignore="true"
+                                    data-form-type="other"
+                                    data-bwignore
+                                    placeholder={
+                                      isSmtpEnabled(authConfig)
+                                        ? STORED_SECRET_PLACEHOLDER
+                                        : undefined
+                                    }
+                                    disabled={!canUpdateConfig}
+                                  />
+                                </FormControl>
+                              </FormItemLayout>
+                            )}
+                          />
+                        </div>
                       </div>
-                    </div>
-                  </CardContent>
-                </>
-              )}
+                    </CardContent>
+                  </>
+                )}
 
-              {showEnablingAdmonition && (
-                <Admonition
-                  type="default"
-                  className="rounded-none border-x-0 border-t-0"
-                  description={
-                    <>
-                      The email rate limit will be increased to 30 emails per hour after enabling
-                      custom SMTP. It can be{' '}
-                      <InlineLink href={`/project/${projectRef}/auth/rate-limits`}>
-                        adjusted further
-                      </InlineLink>{' '}
-                      at any time.
-                    </>
-                  }
-                />
-              )}
+                {showEnablingAdmonition && (
+                  <Admonition
+                    type="default"
+                    className="rounded-none border-x-0 border-t-0"
+                    description={
+                      <>
+                        The email rate limit will be increased to 30 emails per hour after enabling
+                        custom SMTP. It can be{' '}
+                        <InlineLink href={`/project/${projectRef}/auth/rate-limits`}>
+                          adjusted further
+                        </InlineLink>{' '}
+                        at any time.
+                      </>
+                    }
+                  />
+                )}
 
-              <CardFooter className="justify-end gap-x-2">
-                <div className="flex items-center gap-x-2">
-                  {isDirty && (
+                <CardFooter className="justify-end gap-x-2">
+                  <div className="flex items-center gap-x-2">
+                    {isDirty && (
+                      <Button
+                        onClick={() => {
+                          form.reset()
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    )}
                     <Button
-                      onClick={() => {
-                        form.reset()
-                      }}
+                      variant="primary"
+                      type="submit"
+                      loading={isUpdatingConfig}
+                      disabled={!canUpdateConfig || !isDirty}
                     >
-                      Cancel
+                      Save changes
                     </Button>
-                  )}
-                  <Button
-                    variant="primary"
-                    type="submit"
-                    loading={isUpdatingConfig}
-                    disabled={!canUpdateConfig || !isDirty}
-                  >
-                    Save changes
-                  </Button>
-                </div>
-              </CardFooter>
-            </Card>
-          </form>
-        </Form>
+                  </div>
+                </CardFooter>
+              </Card>
+            </form>
+          </Form>
+        )}
       </PageSectionContent>
       <SmtpDisableConfirmationDialog
         open={showDisableConfirmation}
