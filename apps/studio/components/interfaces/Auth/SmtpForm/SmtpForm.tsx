@@ -86,6 +86,7 @@ export const SmtpForm = () => {
   const {
     data: authConfig,
     error: authConfigError,
+    refetch: refreshConfig,
     isError,
     isSuccess,
   } = useAuthConfigQuery({ projectRef })
@@ -273,6 +274,8 @@ export const SmtpForm = () => {
       <PageSectionContent>
         {tatnet && projectRef && (
           <TatNetSmtp
+            key={projectRef}
+            refreshConfig={refreshConfig}
             config={tatnet}
             projectRef={projectRef}
             hasCustomSender={isSmtpEnabled(authConfig)}
