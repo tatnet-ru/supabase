@@ -103,3 +103,70 @@ describe('SmtpForm', () => {
     ).not.toBeInTheDocument()
   })
 })
+
+describe('TatNet SMTP', () => {
+  function setup(plan: 'free' | 'pro') {
+    const calls: unknown[] = []
+    const config = {
+      TATNET_SMTP_PLAN: plan,
+      TATNET_SMTP_CONNECTED: false,
+      TATNET_SMTP_PENDING: false,
+      TATNET_SMTP_RECIPIENTS: [] as string[],
+    }
+    const result = () =>
+      HttpResponse.json<AuthConfigResponse>({ ...config } as unknown as AuthConfigResponse)
+    addAPIMock({ method: 'get', path: '/platform/auth/:ref/config', response: result })
+    addAPIMock({
+      method: 'patch',
+      path: '/platform/auth/:ref/config',
+      response: async ({ request }) => {
+        const data = await request.json()
+        calls.push(data)
+        if (calls.length === 1) config.TATNET_SMTP_CONNECTED = true
+        if (calls.length === 3) config.TATNET_SMTP_RECIPIENTS = ['user@example.org']
+        if (calls.length === 4) config.TATNET_SMTP_RECIPIENTS = []
+        return result()
+      },
+    })
+    customRender(<SmtpForm />)
+    return calls
+  }
+  test('Free hides custom SMTP and verifies an address by code', async () => {
+    const calls = setup('free')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Connect TatNet SMTP' }))
+    expect(screen.queryByLabelText('Toggle SMTP')).toBeNull()
+    await user.click(await screen.findByLabelText('Recipient email'))
+    await user.paste('user@example.org')
+    await user.click(screen.getByRole('button', { name: 'Send code' }))
+    await user.click(await screen.findByLabelText('Verification code'))
+    await user.paste('123456')
+    await user.click(screen.getByRole('button', { name: 'Verify email' }))
+    await user.click(await screen.findByRole('button', { name: 'Remove user@example.org' }))
+    await vi.waitFor(() =>
+      expect(calls).toEqual([
+        { TATNET_SMTP: { action: 'connect', plan: 'free' } },
+        { TATNET_SMTP: { action: 'send', plan: 'free', email: 'user@example.org' } },
+        {
+          TATNET_SMTP: {
+            action: 'verify',
+            plan: 'free',
+            email: 'user@example.org',
+            code: '123456',
+          },
+        },
+        { TATNET_SMTP: { action: 'remove', plan: 'free', email: 'user@example.org' } },
+      ])
+    )
+  })
+  test('Pro offers a priced one-click action alongside custom SMTP', async () => {
+    const calls = setup('pro')
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Connect TatNet SMTP for ₽0.20 per recipient' })
+    )
+    expect(await screen.findByText('Connected')).toBeInTheDocument()
+    expect(screen.getByLabelText('Toggle SMTP')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Recipient email')).toBeNull()
+    expect(calls).toEqual([{ TATNET_SMTP: { action: 'connect', plan: 'pro' } }])
+  })
+})

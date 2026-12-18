@@ -12,7 +12,14 @@ import type { UseCustomMutationOptions } from '@/types'
 
 export type AuthConfigUpdateVariables = {
   projectRef: string
-  config: Partial<components['schemas']['UpdateGoTrueConfigBody']>
+  config: Partial<components['schemas']['UpdateGoTrueConfigBody']> & {
+    TATNET_SMTP?: {
+      action: 'connect' | 'disconnect' | 'send' | 'verify' | 'remove'
+      plan: 'free' | 'pro'
+      email?: string
+      code?: string
+    }
+  }
   skipInvalidation?: boolean
 }
 
