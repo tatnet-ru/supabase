@@ -4,6 +4,7 @@ import {
   BanIcon,
   CheckIcon,
   CopyIcon,
+  LockIcon,
   MailIcon,
   ShieldOffIcon,
   TrashIcon,
@@ -18,6 +19,7 @@ import ConfirmationModal from 'ui-patterns/Dialogs/ConfirmationModal'
 
 import { PROVIDERS_SCHEMAS } from '../AuthProvidersFormValidation'
 import { BanUserModal } from './BanUserModal'
+import { ChangePasswordModal } from './ChangePasswordModal'
 import { DeleteUserModal } from './DeleteUserModal'
 import { UserFields } from './UserFields'
 import { PANEL_PADDING } from './Users.constants'
@@ -33,7 +35,7 @@ import { useUserUpdateMutation } from '@/data/auth/user-update-mutation'
 import { User } from '@/data/auth/users-infinite-query'
 import { FGA_PERMISSIONS, useAsyncCheckPermissionsV2 } from '@/hooks/misc/useCheckPermissionsV2'
 import { useIsFeatureEnabled } from '@/hooks/misc/useIsFeatureEnabled'
-import { BASE_PATH } from '@/lib/constants'
+import { BASE_PATH, IS_PLATFORM } from '@/lib/constants'
 import { timeout } from '@/lib/helpers'
 
 const DATE_FORMAT = 'DD MMM, YYYY HH:mm'
@@ -92,6 +94,7 @@ export const UserOverview = ({ user, onDeleteSuccess }: UserOverviewProps) => {
   const [successAction, setSuccessAction] = useState<
     'send_magic_link' | 'send_recovery' | 'send_otp'
   >()
+  const [passwordUserId, setPasswordUserId] = useState<string>()
   const [isBanModalOpen, setIsBanModalOpen] = useState(false)
   const [isUnbanModalOpen, setIsUnbanModalOpen] = useState(false)
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false)
@@ -274,6 +277,28 @@ export const UserOverview = ({ user, onDeleteSuccess }: UserOverviewProps) => {
         <div className={cn('flex flex-col -space-y-1', PANEL_PADDING)}>
           {isEmailAuth && (
             <>
+              {!IS_PLATFORM && user.email && user.id && projectRef && (
+                <>
+                  <RowAction
+                    title="Change password"
+                    description="Set a new password without sending a recovery link"
+                    button={{
+                      icon: <LockIcon />,
+                      text: 'Change password',
+                      disabled: !canUpdateUser,
+                      onClick: () => setPasswordUserId(user.id),
+                    }}
+                  />
+                  {canUpdateUser && passwordUserId === user.id && (
+                    <ChangePasswordModal
+                      projectRef={projectRef}
+                      userId={user.id}
+                      email={user.email}
+                      onClose={() => setPasswordUserId(undefined)}
+                    />
+                  )}
+                </>
+              )}
               <RowAction
                 title="Reset password"
                 description="Send a password recovery email to the user"

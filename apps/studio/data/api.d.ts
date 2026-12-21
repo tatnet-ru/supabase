@@ -14,7 +14,17 @@ type RotationResponse<T> = {
 }
 
 // TatNet self-hosted routes use Studio authentication at the gateway.
-export type paths = ReplicationCompatiblePaths & {
+type AuthUserPath = '/platform/auth/{ref}/users/{id}'
+type AuthUserRoute = ReplicationCompatiblePaths[AuthUserPath]
+
+export type paths = Omit<ReplicationCompatiblePaths, AuthUserPath> & {
+  '/platform/auth/{ref}/users/{id}': Omit<AuthUserRoute, 'patch'> & {
+    patch: Omit<AuthUserRoute['patch'], 'requestBody'> & {
+      requestBody: {
+        content: { 'application/json': import('./auth/user-update-schema').UserUpdateBody }
+      }
+    }
+  }
   '/v1/projects/default/secret-key-rotation': {
     put?: never
     delete?: never

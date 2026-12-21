@@ -2,6 +2,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { NextApiRequest, NextApiResponse } from 'next'
 
 import { toWebHandler } from '@/compat/next/api'
+import { userUpdateSchema } from '@/data/auth/user-update-schema'
 import { apiWrapper } from '@/lib/api/apiWrapper'
 import { selfHostedSupabaseAdmin as supabase } from '@/lib/api/self-hosted-admin'
 
@@ -23,10 +24,13 @@ async function handler(req: NextApiRequest, res: NextApiResponse) {
 
 const handlePatch = async (req: NextApiRequest, res: NextApiResponse) => {
   const { id } = req.query
-  const { ban_duration } = req.body
-  const { data, error } = await supabase.auth.admin.updateUserById(id as string, { ban_duration })
+  const update = userUpdateSchema.safeParse(req.body)
+  if (typeof id !== 'string' || !update.success) {
+    return res.status(400).json({ message: 'Invalid user update' })
+  }
+  const { data, error } = await supabase.auth.admin.updateUserById(id, update.data)
 
-  if (error) return res.status(400).json({ error: { message: error.message } })
+  if (error) return res.status(400).json({ message: error.message })
   return res.status(200).json(data.user)
 }
 
