@@ -9,14 +9,20 @@ import type { UseCustomMutationOptions } from '@/types'
 export type UserUpdateVariables = {
   projectRef: string
   userId: string
-  // For now just support updating banning the user
-  banDuration: number | 'none' // In hours,  "none" to unban, otherwise a string in hours e.g "24h"
-}
+} & ({ banDuration: number | 'none' } | { password: string; banDuration?: never })
 
-export async function updateUser({ projectRef, userId, banDuration }: UserUpdateVariables) {
+export async function updateUser({ projectRef, userId, ...change }: UserUpdateVariables) {
   const { data, error } = await patch('/platform/auth/{ref}/users/{id}', {
     params: { path: { ref: projectRef, id: userId } },
-    body: { ban_duration: typeof banDuration === 'number' ? `${banDuration}h` : banDuration },
+    body:
+      'password' in change
+        ? { password: change.password }
+        : {
+            ban_duration:
+              typeof change.banDuration === 'number'
+                ? `${change.banDuration}h`
+                : change.banDuration,
+          },
   })
 
   if (error) handleError(error)
